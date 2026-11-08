@@ -1,0 +1,11 @@
+/* Thứ tự import là thứ tự cascade của giao diện quản trị. */
+@import './foundation.css';
+@import './activity-logs.css';
+@import './notifications.css';
+@import './settings-profile.css';
+@import './design-system.css';
+@import './data-management.css';
+@import './dashboard.css';
+@import './layout-spacing.css';
+@import './reports-components.css';
+@import './final-theme.css';

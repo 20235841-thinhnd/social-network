@@ -1,0 +1,53 @@
+.log-row:nth-child(n) td:first-child {
+  border-left: 0;
+}
+.activity-log-table thead th:nth-child(4) {
+  color: #278066;
+}
+.log-row td:nth-child(4) {
+  color: #237b5d;
+  font-weight: 700;
+}
+.log-row td:nth-child(4):before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #43aa85;
+  box-shadow: 0 0 0 3px #e7f7f1;
+  vertical-align: 1px;
+}
+.activity-log-table tbody .log-row > td:first-child {
+  border-left: none !important;
+}
+.recent > .pagination-bar,
+.recent > .pagination-summary {
+  margin: 0 -23px -23px;
+  padding: 14px 23px;
+}
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .title {
+    flex-direction: column;
+  }
+  .tabs {
+    width: 100%;
+    display: flex;
+  }
+  .tabs button {
+    flex: 1;
+  }
+  .report-grid {
+    display: block;
+  }
+  .report {
+    margin-bottom: 12px;
+  }
+  .login > form {
+    width: 86%;
+  }
+}
