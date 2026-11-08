@@ -1,0 +1,327 @@
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 13px;
+}
+.settings-form-grid label {
+  margin-top: 13px;
+}
+.settings-save {
+  min-height: 39px;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, #4e70d8, #3d60c4);
+  box-shadow: 0 7px 16px #4160c22e;
+  transition: 0.18s ease;
+}
+.settings-save:hover {
+  background: linear-gradient(135deg, #4566ca, #3454b2);
+  box-shadow: 0 9px 20px #4160c23d;
+  transform: translateY(-1px);
+}
+.settings .reset {
+  min-height: 37px;
+  padding: 0 12px;
+  border: 1px solid #efcfd4;
+  border-radius: 8px;
+  color: #bb4759;
+  background: #fff;
+  font-size: 9px;
+  transition: 0.18s ease;
+}
+.settings .reset:hover {
+  background: #fff1f3;
+}
+.password-hint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 10px 11px;
+  border: 1px solid #cce9dc;
+  border-radius: 9px;
+  color: #287a5d;
+  background: #f0faf6;
+}
+.password-hint > svg {
+  width: 17px;
+}
+.password-hint > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.password-hint b {
+  font-size: 9px;
+}
+.password-hint small {
+  color: #6f8d81;
+  font-size: 8px;
+}
+.settings-preferences {
+  grid-column: 1 / -1;
+}
+.settings-heading.preferences > span {
+  color: #357d9d;
+  background: #e9f7fc;
+}
+.preference-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.preference-grid label {
+  margin: 0;
+}
+.preference-grid select {
+  width: 100%;
+  height: 42px;
+  display: block;
+  margin-top: 7px;
+  padding: 0 11px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  color: #505b70;
+  background: #fff;
+  font-size: 10px;
+}
+.preference-toggle {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 13px;
+  border: 1px solid #e4e8ef;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+.preference-toggle > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.preference-toggle > span > svg {
+  width: 17px;
+  color: #5370c6;
+}
+.preference-toggle > span > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.preference-toggle b {
+  font-size: 9px;
+}
+.preference-toggle small {
+  color: #858fa2;
+  font-size: 8px;
+}
+.preference-toggle input {
+  width: 34px;
+  height: 18px;
+  accent-color: #4b69c8;
+}
+.preference-save {
+  margin-top: 18px;
+}
+@media (max-width: 800px) {
+  .settings-form-grid,
+  .preference-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.settings > form.card {
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+}
+.settings > form.card:first-child .settings-save {
+  margin-top: auto;
+}
+.settings-preferences {
+  min-height: 78px;
+  transition: min-height 0.2s ease;
+}
+.settings-preferences:not(.expanded) .settings-heading {
+  margin-bottom: 0;
+}
+.settings-heading.preferences {
+  width: 100%;
+}
+.preferences-menu {
+  width: 36px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  color: #5c6b82;
+  background: #f7f9fc;
+  transition: 0.18s ease;
+}
+.preferences-menu:hover {
+  border-color: #bdcbea;
+  color: #4562b6;
+  background: #edf2ff;
+}
+.preferences-menu svg {
+  width: 18px;
+}
+.preferences-content {
+  animation: preferences-open 0.2s ease-out;
+}
+@keyframes preferences-open {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 800px) {
+  .settings > form.card {
+    min-height: auto;
+  }
+}
+.settings-topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.settings-topbar > button {
+  min-width: 220px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid #dfe4ec;
+  border-radius: 10px;
+  color: #536077;
+  background: #fff;
+  box-shadow: 0 5px 16px #1f29370d;
+}
+.settings-topbar > button > svg {
+  width: 20px;
+  color: #4c68bd;
+}
+.settings-topbar > button > span {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 3px;
+}
+.settings-topbar b {
+  font-size: 10px;
+}
+.settings-topbar small {
+  color: #8a94a7;
+  font-size: 8px;
+}
+.settings-topbar > button.active,
+.settings-topbar > button:hover {
+  border-color: #bfcbed;
+  color: #3f58a5;
+  background: #f3f6ff;
+}
+.admin-settings-heading {
+  margin-bottom: 13px;
+}
+.admin-settings-heading h3,
+.admin-settings-heading p {
+  margin: 0;
+}
+.admin-settings-heading h3 {
+  font-size: 15px;
+}
+.admin-settings-heading p {
+  margin-top: 5px;
+  color: #8490a4;
+  font-size: 9px;
+}
+.admin-setting-list {
+  overflow: hidden;
+  border: 1px solid #e6e9ef;
+  border-radius: 11px;
+  background: #fff;
+}
+.admin-setting-list > label {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  padding: 11px 14px;
+  border-bottom: 1px solid #edf0f4;
+}
+.admin-setting-list > label:last-child {
+  border-bottom: 0;
+}
+.admin-setting-list > label > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-setting-list > label > span > svg {
+  width: 17px;
+  color: #5470ca;
+}
+.admin-setting-list > label > span > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-setting-list b {
+  font-size: 10px;
+}
+.admin-setting-list small {
+  color: #8791a3;
+  font-size: 8px;
+}
+.admin-setting-list input {
+  width: 36px;
+  height: 19px;
+  flex: 0 0 auto;
+  accent-color: #654ee8;
+}
+.settings-preferences.expanded {
+  padding: 24px;
+  animation: preferences-open 0.2s ease-out;
+}
+@media (max-width: 600px) {
+  .settings-topbar > button {
+    width: 100%;
+  }
+}
+.head-actions .admin {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.head-actions .admin:hover {
+  color: #3f5fb8;
+}
+.admin-settings-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 26px;
+}
+.admin-settings-page .admin-setting-list,
+.admin-settings-page .preference-save {
+  margin-top: 18px;
+}
+.profile-settings {
+  align-items: stretch;
+}
+@media (max-width: 480px) {
+  .app-toast {
+    top: 76px;
+    right: 12px;
+    left: 12px;
+    min-width: 0;
+  }
+}
