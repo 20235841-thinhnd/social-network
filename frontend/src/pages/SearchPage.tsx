@@ -1,0 +1,72 @@
+import { Search, UserSearch } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import {
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  LoadingState,
+  PageHeader,
+} from "../components/ui";
+import { useFollow, useSearchUsers } from "../hooks/useSocialQueries";
+
+export function SearchPage() {
+  const [query, setQuery] = useState("");
+  const results = useSearchUsers(query);
+  const follow = useFollow();
+  return (
+    <div className="mx-auto max-w-2xl pb-20 lg:pb-0">
+      <PageHeader
+        title="Discover people"
+        description="Find friends, creators, and new perspectives."
+      />
+      <div className="relative mb-6">
+        <Search className="absolute left-4 top-3.5 size-5 text-slate-400" />
+        <Input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or username"
+          className="h-12 pl-12"
+        />
+      </div>
+      {!query && (
+        <EmptyState
+          icon={<UserSearch className="size-5" />}
+          title="Who are you looking for?"
+          description="Start typing a name or username to search the community."
+        />
+      )}
+      {results.isLoading && <LoadingState label="Searching people…" />}
+      {query && results.data?.length === 0 && (
+        <EmptyState
+          icon={<UserSearch className="size-5" />}
+          title="No people found"
+          description={`We couldn't find anyone matching “${query}”.`}
+        />
+      )}
+      <div className="space-y-3">
+        {results.data?.map((user) => (
+          <Card key={user.id} className="flex items-center gap-3 p-4">
+            <Link to={`/profile/${user.id}`}>
+              <Avatar src={user.avatar} name={user.name} size="lg" />
+            </Link>
+            <Link to={`/profile/${user.id}`} className="min-w-0 flex-1">
+              <h2 className="truncate font-bold text-slate-900">{user.name}</h2>
+              <p className="text-sm text-slate-500">@{user.username}</p>
+              <p className="mt-1 truncate text-xs text-slate-500">{user.bio}</p>
+            </Link>
+            <Button
+              variant={user.isFollowing ? "secondary" : "primary"}
+              onClick={() => follow.mutate(user.id)}
+            >
+              {user.isFollowing ? "Following" : "Follow"}
+            </Button>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
