@@ -1,7 +1,0 @@
-export const API_CONFIG = {
-  baseUrl: import.meta.env.VITE_API_BASE_URL ?? "/api",
-  useMock: import.meta.env.VITE_USE_MOCK_API !== "false",
-  pageSize: 3,
-};
-
-export const TOKEN_KEY = "circlo_auth_token";
