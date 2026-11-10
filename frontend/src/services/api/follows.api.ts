@@ -1,9 +1,0 @@
-import { API_CONFIG } from "../../constants/config";
-import { mockApi } from "../mock/mockApi";
-import { apiClient } from "./apiClient";
-export const followsApi = {
-  toggle: async (userId: string) =>
-    API_CONFIG.useMock
-      ? mockApi.toggleFollow(userId)
-      : (await apiClient.post(`/users/${userId}/follow`)).data,
-};
