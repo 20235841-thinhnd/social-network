@@ -1,0 +1,10 @@
+{
+  "description": "Connect with friends, share posts and photos, discover users, and manage conversations and notifications in a responsive social networking app.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
