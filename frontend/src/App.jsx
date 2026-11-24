@@ -17,7 +17,7 @@ import SettingsPage from './admin/settings/SettingsPage';
 import AdminProfilePage from './admin/profile/AdminProfilePage';
 import UserHomePage from './user/UserHomePage';
 
-export default function App() {
+export default function App({ onLogout }) {
   const [session, setSession] = useState(storageService.getSession());
   const [page, setPage] = useState('dashboard');
   const [data, setData] = useState(storageService.loadData);
@@ -27,6 +27,7 @@ export default function App() {
   const logout = () => {
     storageService.clearSession();
     setSession(null);
+    onLogout?.();
   };
   const showToast = message => {
     setToast(message);
