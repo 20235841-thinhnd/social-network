@@ -2,6 +2,8 @@
 
 Một nền tảng mạng xã hội hiện đại được xây dựng dựa trên kiến trúc **MERN Stack** (MongoDB, Express.js, React, Node.js), kết hợp với **Redis** để hỗ trợ Caching / Real-time messaging và **Docker** để đóng gói môi trường phát triển & triển khai.
 
+Frontend hiện có nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [cách chạy, tài khoản demo và cấu trúc tích hợp](frontend/README.md). Các mục backend và Docker bên dưới mô tả kiến trúc dự kiến.
+
 ---
 
 ## 🚀 Công Nghệ Sử Dụng

@@ -1,0 +1,3 @@
+/* Keep Hang's original admin cascade below the scoped user utilities. */
+@layer admin, theme, base, components, utilities;
+@import './index.css' layer(admin);
