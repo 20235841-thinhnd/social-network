@@ -1,43 +1,47 @@
-import { Camera, MapPin, Pencil, UserRoundCheck, UsersRound } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Camera, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router';
 import {
   Avatar,
   Button,
   Card,
   EmptyState,
+  ErrorNotice,
   Input,
   LoadingState,
   Modal,
   PageHeader,
 } from '../components/ui';
 import { PostCard } from '../components/PostCard';
+import { FollowButton } from '../components/FollowButton';
 import { useAuth } from '../hooks/useAuth';
-import {
-  useConnections,
-  useFollow,
-  useUpdateProfile,
-  useUser,
-  useUserPosts,
-} from '../hooks/useSocialQueries';
+import { useAsyncAction } from '../hooks/useAsyncAction';
+import { useImageSelection } from '../hooks/useImageSelection';
+import { useConnections, useUpdateProfile, useUser, useUserPosts } from '../hooks/useSocialQueries';
 import type { UpdateProfileInput } from '../types';
-
-const fileToData = (file: File) =>
-  new Promise<string>(resolve => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.readAsDataURL(file);
-  });
+import { asApiError, getErrorMessage } from '../services/api/apiClient';
+import { formatImageSize, prepareImageValue } from '../services/media/images';
+import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
 
 export function ProfilePage() {
   const { user: me } = useAuth();
   const id = useParams().id ?? me?.id ?? '';
   const profile = useUser(id);
   const posts = useUserPosts(id);
-  const follow = useFollow();
   const [list, setList] = useState<'followers' | 'following' | null>(null);
   const connections = useConnections(id, list ?? 'followers');
+  useEffect(() => {
+    setList(null);
+  }, [id]);
   if (profile.isLoading) return <LoadingState label="Loading profile…" />;
+  if (profile.isError && !profile.data && asApiError(profile.error).status !== 404)
+    return (
+      <ErrorNotice
+        message={getErrorMessage(profile.error, 'Could not load this profile. Please try again.')}
+        onRetry={() => void profile.refetch()}
+        retrying={profile.isFetching}
+      />
+    );
   if (!profile.data)
     return (
       <EmptyState
@@ -50,6 +54,17 @@ export function ProfilePage() {
   const own = me?.id === user.id;
   return (
     <div className="pb-20 lg:pb-0">
+      {profile.isError && (
+        <ErrorNotice
+          className="mb-4"
+          message={getErrorMessage(
+            profile.error,
+            'Could not refresh this profile. Please try again.'
+          )}
+          onRetry={() => void profile.refetch()}
+          retrying={profile.isFetching}
+        />
+      )}
       <Card className="overflow-hidden">
         <div className="h-44 bg-gradient-to-br from-violet-500 to-fuchsia-500 sm:h-60">
           {user.cover && (
@@ -71,18 +86,7 @@ export function ProfilePage() {
                 </Button>
               </Link>
             ) : (
-              <Button
-                loading={follow.isPending}
-                onClick={() => follow.mutate(user.id)}
-                variant={user.isFollowing ? 'secondary' : 'primary'}
-              >
-                {user.isFollowing ? (
-                  <UserRoundCheck className="size-4" />
-                ) : (
-                  <UsersRound className="size-4" />
-                )}
-                {user.isFollowing ? 'Following' : 'Follow'}
-              </Button>
+              <FollowButton key={user.id} user={user} showIcon />
             )}
           </div>
           <h1 className="mt-4 text-2xl font-bold text-slate-950">{user.name}</h1>
@@ -109,6 +113,14 @@ export function ProfilePage() {
         </div>
       </Card>
       <h2 className="mb-4 mt-7 text-lg font-bold text-slate-900">Posts</h2>
+      {posts.isError && (
+        <ErrorNotice
+          className="mb-4"
+          message={getErrorMessage(posts.error, 'Could not load posts. Please try again.')}
+          onRetry={() => void posts.refetch()}
+          retrying={posts.isFetching}
+        />
+      )}
       {posts.isLoading ? (
         <LoadingState />
       ) : posts.data?.length ? (
@@ -117,13 +129,13 @@ export function ProfilePage() {
             <PostCard key={post.id} post={post} />
           ))}
         </div>
-      ) : (
+      ) : !posts.isError ? (
         <EmptyState
           icon={<Pencil />}
           title="No posts yet"
           description="When this person shares something, it will appear here."
         />
-      )}
+      ) : null}
       <Modal
         open={Boolean(list)}
         onClose={() => setList(null)}
@@ -133,6 +145,19 @@ export function ProfilePage() {
           <LoadingState />
         ) : (
           <div className="space-y-2">
+            {connections.isError && (
+              <ErrorNotice
+                message={getErrorMessage(
+                  connections.error,
+                  `Could not load ${list}. Please try again.`
+                )}
+                onRetry={() => void connections.refetch()}
+                retrying={connections.isFetching}
+              />
+            )}
+            {!connections.isError && !connections.data?.length && (
+              <p className="py-4 text-center text-sm text-slate-500">No {list} yet.</p>
+            )}
             {connections.data?.map(person => (
               <Link
                 onClick={() => setList(null)}
@@ -166,21 +191,72 @@ export function EditProfilePage() {
   const navigate = useNavigate();
   const avatarInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
+  const busyRef = useRef(false);
+  const saveAction = useAsyncAction();
+  const avatar = useImageSelection(user?.avatar);
+  const cover = useImageSelection(user?.cover);
+  const imagePending = avatar.pending || cover.pending;
+  const busy = saveAction.pending || imagePending;
+  const blocker = useBlocker(() => busyRef.current);
+  useEffect(() => {
+    if (blocker.state === 'blocked') blocker.reset();
+  }, [blocker]);
+  useBeforeUnload(event => {
+    if (busyRef.current) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
   const [form, setForm] = useState<UpdateProfileInput>({
     name: user?.name ?? '',
     username: user?.username ?? '',
     bio: user?.bio ?? '',
     location: user?.location ?? '',
-    avatar: user?.avatar,
-    cover: user?.cover,
   });
-  const mutation = useUpdateProfile(updated => {
-    setUser(updated);
-    navigate(`/profile/${updated.id}`);
-  });
-  const submit = (e: FormEvent) => {
+  const mutation = useUpdateProfile(setUser);
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    mutation.mutate(form);
+    if (busyRef.current || avatar.isRunning() || cover.isRunning() || saveAction.isRunning())
+      return;
+    busyRef.current = true;
+    let updatedId = '';
+    const saved = await saveAction.run(async () => {
+      const [avatarValue, coverValue] = await Promise.all([
+        prepareImageValue(avatar.selection),
+        prepareImageValue(cover.selection),
+      ]);
+      const updated = await mutation.mutateAsync({
+        ...form,
+        avatar: avatarValue,
+        cover: coverValue,
+      });
+      updatedId = updated.id;
+    }, 'Could not save your profile. Your changes are still here. Please try again.');
+    busyRef.current = false;
+    if (saved) navigate(`/profile/${updatedId}`);
+  };
+  const selectImage = async (file: File | undefined, field: 'avatar' | 'cover') => {
+    if (
+      !file ||
+      busyRef.current ||
+      avatar.isRunning() ||
+      cover.isRunning() ||
+      saveAction.isRunning()
+    )
+      return;
+    busyRef.current = true;
+    saveAction.clearError();
+    try {
+      await (field === 'avatar' ? avatar : cover).select(file);
+    } finally {
+      busyRef.current = false;
+    }
+  };
+  const removeImage = (field: 'avatar' | 'cover') => {
+    if (busyRef.current || avatar.isRunning() || cover.isRunning() || saveAction.isRunning())
+      return;
+    saveAction.clearError();
+    (field === 'avatar' ? avatar : cover).remove();
   };
   return (
     <div className="mx-auto max-w-2xl pb-20 lg:pb-0">
@@ -189,58 +265,136 @@ export function EditProfilePage() {
         description="Keep your profile current so people know what you’re up to."
       />
       <Card className="overflow-hidden">
-        <div className="group relative h-40 bg-gradient-to-br from-violet-500 to-fuchsia-500">
-          {form.cover && (
-            <img src={form.cover} alt="Cover preview" className="h-full w-full object-cover" />
+        <div className="relative h-40 bg-gradient-to-br from-violet-500 to-fuchsia-500">
+          {cover.previewUrl && (
+            <img
+              src={cover.previewUrl}
+              alt="Cover preview"
+              className="h-full w-full object-cover"
+            />
           )}
-          <button
-            onClick={() => coverInput.current?.click()}
-            className="absolute inset-0 grid place-items-center bg-slate-950/30 text-sm font-bold text-white opacity-0 transition group-hover:opacity-100"
-          >
-            <span className="flex items-center gap-2">
-              <Camera className="size-5" />
+          <div className="absolute right-3 top-3 flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              aria-describedby="cover-image-requirements"
+              onClick={() => coverInput.current?.click()}
+            >
+              <Camera className="size-4" />
               Change cover
-            </span>
-          </button>
+            </Button>
+            {cover.previewUrl && (
+              <Button
+                type="button"
+                variant="danger"
+                disabled={busy}
+                onClick={() => removeImage('cover')}
+              >
+                <Trash2 className="size-4" />
+                Remove cover
+              </Button>
+            )}
+          </div>
           <input
             ref={coverInput}
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
+            aria-label="Choose cover image"
+            disabled={busy}
             className="hidden"
-            onChange={async e => {
+            onChange={e => {
               const file = e.target.files?.[0];
-              if (file) setForm({ ...form, cover: await fileToData(file) });
+              e.target.value = '';
+              void selectImage(file, 'cover');
             }}
           />
         </div>
         <form onSubmit={submit} className="p-5 sm:p-7">
-          <div className="-mt-20 mb-8 flex items-end">
-            <div className="relative">
-              <Avatar src={form.avatar} name={form.name || 'User'} size="xl" />
-              <button
+          <div className="-mt-20 mb-6">
+            <div className="relative w-fit">
+              <Avatar src={avatar.previewUrl} name={form.name || 'User'} size="xl" />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
                 type="button"
+                variant="secondary"
+                disabled={busy}
+                aria-describedby="avatar-image-requirements"
                 onClick={() => avatarInput.current?.click()}
-                className="absolute bottom-0 right-0 grid size-9 place-items-center rounded-full bg-violet-600 text-white ring-4 ring-white"
               >
                 <Camera className="size-4" />
-              </button>
-              <input
-                ref={avatarInput}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={async e => {
-                  const file = e.target.files?.[0];
-                  if (file) setForm({ ...form, avatar: await fileToData(file) });
-                }}
-              />
+                Change avatar
+              </Button>
+              {avatar.previewUrl && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => removeImage('avatar')}
+                >
+                  <Trash2 className="size-4" />
+                  Remove avatar
+                </Button>
+              )}
             </div>
+            <input
+              ref={avatarInput}
+              type="file"
+              accept={IMAGE_ACCEPT}
+              aria-label="Choose avatar image"
+              disabled={busy}
+              className="hidden"
+              onChange={e => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                void selectImage(file, 'avatar');
+              }}
+            />
+            <p id="avatar-image-requirements" className="mt-2 text-xs text-slate-500">
+              {IMAGE_REQUIREMENTS}
+            </p>
+            {avatar.selection.kind === 'local' && (
+              <p className="mt-1 break-all text-xs text-slate-500">
+                {avatar.selection.file.name} · {formatImageSize(avatar.selection.file.size)}
+              </p>
+            )}
+            {avatar.selection.kind === 'removed' && (
+              <p className="mt-1 text-xs text-slate-500">Avatar will be removed when you save.</p>
+            )}
+            {avatar.pending && (
+              <p role="status" className="mt-2 text-sm text-slate-500">
+                Checking avatar…
+              </p>
+            )}
+            {avatar.error && <ErrorNotice className="mt-3" message={avatar.error} />}
+          </div>
+          <div className="mb-6">
+            <p className="text-sm font-semibold text-slate-700">Cover photo</p>
+            <p id="cover-image-requirements" className="mt-1 text-xs text-slate-500">
+              {IMAGE_REQUIREMENTS}
+            </p>
+            {cover.selection.kind === 'local' && (
+              <p className="mt-1 break-all text-xs text-slate-500">
+                {cover.selection.file.name} · {formatImageSize(cover.selection.file.size)}
+              </p>
+            )}
+            {cover.selection.kind === 'removed' && (
+              <p className="mt-1 text-xs text-slate-500">Cover will be removed when you save.</p>
+            )}
+            {cover.pending && (
+              <p role="status" className="mt-2 text-sm text-slate-500">
+                Checking cover…
+              </p>
+            )}
+            {cover.error && <ErrorNotice className="mt-3" message={cover.error} />}
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="text-sm font-semibold text-slate-700">
               Name
               <Input
                 className="mt-1.5"
+                disabled={busy}
                 value={form.name}
                 onChange={e => setForm({ ...form, name: e.target.value })}
                 required
@@ -250,6 +404,7 @@ export function EditProfilePage() {
               Username
               <Input
                 className="mt-1.5"
+                disabled={busy}
                 value={form.username}
                 onChange={e => setForm({ ...form, username: e.target.value })}
                 required
@@ -260,6 +415,7 @@ export function EditProfilePage() {
               <textarea
                 className="mt-1.5 min-h-28 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
                 value={form.bio}
+                disabled={busy}
                 onChange={e => setForm({ ...form, bio: e.target.value })}
               />
             </label>
@@ -267,17 +423,19 @@ export function EditProfilePage() {
               Location
               <Input
                 className="mt-1.5"
+                disabled={busy}
                 value={form.location}
                 onChange={e => setForm({ ...form, location: e.target.value })}
               />
             </label>
           </div>
+          {saveAction.error && <ErrorNotice className="mt-4" message={saveAction.error} />}
           <div className="mt-7 flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => navigate(-1)}>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => navigate(-1)}>
               Cancel
             </Button>
-            <Button type="submit" loading={mutation.isPending}>
-              Save profile
+            <Button type="submit" disabled={imagePending} loading={saveAction.pending}>
+              {saveAction.pending ? 'Saving…' : 'Save profile'}
             </Button>
           </div>
         </form>

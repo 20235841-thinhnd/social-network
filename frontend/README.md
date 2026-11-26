@@ -62,15 +62,44 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 Đặt `VITE_USE_MOCK_API=false` để các API adapter User gọi backend. `VITE_API_URL` của nền `hang` vẫn được chấp nhận nếu không khai báo `VITE_API_BASE_URL`. Giao diện quản trị tiếp tục dùng store demo cũ; việc nối API Admin là công việc riêng. Xác thực thực tế cần được kiểm tra ở backend.
 
+## Chọn ảnh User
+
+Bài viết hỗ trợ một ảnh; avatar và ảnh bìa có bộ chọn riêng. Có thể xem trước, thay, bỏ ảnh và chọn lại cùng một file. File rỗng, sai định dạng, quá dung lượng hoặc không mở được sẽ báo lỗi và giữ nguyên ảnh hợp lệ trước đó. Trong lúc kiểm tra ảnh hoặc gửi dữ liệu, các thao tác liên quan được khóa; gửi thất bại vẫn giữ nội dung và ảnh đã chọn.
+
+Cấu hình mặc định ở `src/user/constants/images.ts`: JPG, PNG, WebP, GIF; tối đa 5 MB (5 × 1024 × 1024 byte) mỗi ảnh. Đây là giới hạn phía frontend trong lúc chờ thống nhất với backend; backend vẫn cần kiểm tra file theo chính sách chung.
+
+`useImageSelection` giữ riêng file gốc, preview và URL của ảnh đã lưu. `services/media/images.ts` cung cấp `prepareImageValue` để chuẩn bị giá trị gửi API; hiện adapter này vẫn mã hóa file thành data URL để tương thích mock/JSON API cũ. Bỏ ảnh gửi chuỗi rỗng theo quy ước demo hiện tại. Giao diện không gửi URL preview thay cho URL đã upload.
+
+Chưa có upload Cloudinary. Khi nhóm chốt API, thay nhánh xử lý file trong `prepareImageValue` bằng upload và trả URL lưu trữ; thống nhất response URL/ID, cách xóa ảnh và xử lý ảnh đã upload nhưng chưa lưu được bài/hồ sơ. Không cần viết lại phần chọn ảnh. Hồ sơ mock còn lưu trong trình duyệt nên ảnh lớn có thể vượt dung lượng lưu trữ; khi lưu thất bại, bản nháp và hồ sơ cũ được giữ nguyên.
+
+## Like và follow
+
+Like/unlike và follow/unfollow cập nhật trạng thái, số đếm ngay khi bấm và đồng bộ giữa bảng tin, hồ sơ, tìm kiếm và danh sách kết nối. Nút khóa theo từng bài/người đang gửi; các bản hiển thị cùng một đối tượng dùng chung yêu cầu để tránh toggle trùng. Khi API lỗi, chỉ trạng thái của thao tác thất bại được khôi phục và có thông báo để thử lại. Không có nút tự follow tài khoản đang đăng nhập.
+
+Cache giữ các thay đổi đang chờ khi có truy vấn tải lại và chỉ đối chiếu lại toàn bộ dữ liệu khi các yêu cầu like/follow đã hoàn tất. Đổi tài khoản xóa trạng thái chờ của phiên cũ. Trong danh sách following của chính mình, hàng chỉ được bỏ sau khi unfollow thành công để lỗi gửi vẫn hiển thị tại đúng người.
+
+Mock lưu quan hệ follow và lượt like theo từng tài khoản trong `circlo_mock_social_v1`; tải lại trang vẫn giữ thay đổi. Số follower/following được tính từ các quan hệ giữa các tài khoản mẫu và khớp danh sách. Tổng like giữ phần số liệu mẫu cộng với lượt like của các tài khoản demo. Nội dung bài mới/sửa/xóa vẫn chỉ tồn tại trong phiên trang hiện tại. Khi bật API thật, frontend tiếp tục gọi các endpoint like/follow hiện có; lưu trữ và kiểm tra quan hệ thực tế do backend đảm nhiệm.
+
+## Báo cáo bài viết và xóa bình luận
+
+Menu dấu ba chấm trên bài người khác có **Report post**: chọn lý do, thêm nội dung nếu cần và gửi xác nhận. Lý do **Other** yêu cầu mô tả; toàn bộ lý do gửi đi tối đa 1.000 ký tự. Trong lúc gửi, form và các nút đóng bị khóa; lỗi giữ nguyên nội dung để sửa hoặc gửi lại. Chỉ phản hồi thành công mới hiển thị xác nhận đã gửi. Bài của mình tiếp tục có menu sửa/xóa.
+
+Chỉ bình luận hoặc trả lời do tài khoản hiện tại viết mới có nút **Delete**. Modal cảnh báo khi xóa cả nhánh trả lời; hủy không thay đổi dữ liệu. Xóa thành công loại bỏ đúng nhánh và cập nhật tổng bình luận ở bảng tin/hồ sơ. Gửi thất bại giữ bình luận, modal và bản nháp trả lời. Các thao tác reply/xóa trong cùng cây được khóa khi đang gửi để tránh mất nội dung.
+
+API adapter dùng `POST /reports` với `{ type: 'POST', targetId, reason }` và `DELETE /comments/:id` theo đặc tả; DTO thực tế vẫn cần đối chiếu khi backend sẵn sàng. Mock lấy người thao tác từ phiên đăng nhập, kiểm tra quyền sở hữu và chặn báo cáo trùng. Báo cáo demo lưu riêng ở `circlo_mock_post_reports_v1`, chưa chuyển vào kho dữ liệu quản trị của Hang; khi dùng API thật, backend đảm nhiệm việc lưu báo cáo và đưa vào luồng kiểm duyệt. Bình luận demo và việc xóa vẫn chỉ tồn tại trong phiên trang hiện tại.
+
 ## Kiểm tra
 
 ```powershell
 npm run typecheck
 npm run build
 npm run test:e2e
+npm run test:errors
 ```
 
 E2E kiểm tra khôi phục phiên, phân quyền Admin/User, đăng ký và sửa hồ sơ, bài viết, bình luận, follow, thông báo, tin nhắn, menu Admin và bố cục mobile. Trên Windows công cụ dùng Chrome đã cài; máy khác chạy `npx playwright install chromium` trước. Có thể chọn browser bằng biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Server kiểm tra dùng cổng 5175.
+
+`test:errors` dùng cổng 5176, bật API adapter Axios thật và giả lập phản hồi HTTP bằng Playwright; không cần backend chạy. Bộ này kiểm tra lỗi đăng/sửa/xóa bài, like, bình luận/trả lời, lưu hồ sơ và tải bảng tin. Khi gửi thất bại, nội dung và ảnh đã chọn được giữ để sửa hoặc gửi lại; trong lúc chờ, nút gửi bị khóa để tránh gửi trùng. Lỗi tải dữ liệu có nút **Try again** và vẫn giữ nội dung đã tải.
 
 ## Tích hợp với hang
 

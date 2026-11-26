@@ -1,8 +1,9 @@
 import { Newspaper } from 'lucide-react';
-import { EmptyState, LoadingState, PageHeader } from '../components/ui';
+import { EmptyState, ErrorNotice, LoadingState, PageHeader } from '../components/ui';
 import { PostCard } from '../components/PostCard';
 import { PostComposer } from '../components/PostComposer';
 import { useNewsFeed } from '../hooks/useSocialQueries';
+import { getErrorMessage } from '../services/api/apiClient';
 
 export function HomePage() {
   const feed = useNewsFeed();
@@ -12,11 +13,13 @@ export function HomePage() {
       <PageHeader title="Your feed" description="Fresh updates from people you follow." />
       <PostComposer />
       {feed.isLoading && <LoadingState label="Gathering your feed…" />}
-      {feed.isError && (
-        <EmptyState
-          icon={<Newspaper className="size-5" />}
-          title="We couldn’t load your feed"
-          description="Check your connection and try again."
+      {feed.isError && !feed.isFetchNextPageError && (
+        <ErrorNotice
+          message={getErrorMessage(feed.error, 'Could not load your feed. Please try again.')}
+          onRetry={() => {
+            void feed.refetch({ cancelRefetch: false });
+          }}
+          retrying={feed.isFetching}
         />
       )}
       {!feed.isLoading && !feed.isError && posts.length === 0 && (
@@ -29,10 +32,21 @@ export function HomePage() {
       {posts.map(post => (
         <PostCard key={post.id} post={post} />
       ))}
+      {feed.isFetchNextPageError && (
+        <ErrorNotice
+          message={getErrorMessage(feed.error, 'Could not load more posts. Please try again.')}
+          onRetry={() => {
+            void feed.fetchNextPage({ cancelRefetch: false });
+          }}
+          retrying={feed.isFetching}
+        />
+      )}
       {feed.hasNextPage && (
         <button
-          onClick={() => feed.fetchNextPage()}
-          disabled={feed.isFetchingNextPage}
+          onClick={() => {
+            void feed.fetchNextPage({ cancelRefetch: false });
+          }}
+          disabled={feed.isFetching}
           className="w-full rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
           {feed.isFetchingNextPage ? 'Loading more…' : 'Load more posts'}

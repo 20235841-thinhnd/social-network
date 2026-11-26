@@ -106,3 +106,14 @@ export interface CreatePostInput {
   content: string;
   image?: string;
 }
+
+export interface ReportPostInput {
+  type: 'POST';
+  targetId: string;
+  reason: string;
+}
+
+export interface ReportSubmission {
+  id: string;
+  message?: string;
+}

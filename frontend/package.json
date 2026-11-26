@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "test:errors": "playwright test --config playwright.errors.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

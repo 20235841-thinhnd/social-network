@@ -5,6 +5,7 @@ import { TOKEN_KEY } from '../constants/config';
 import type { LoginInput, RegisterInput, User } from '../types';
 import { API_CONFIG } from '../constants/config';
 import { storageService } from '../../shared/services/storageService';
+import { resetSocialScope } from './socialCache';
 
 interface AuthContextValue {
   user: User | null;
@@ -58,17 +59,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isPending: loginMutation.isPending || registerMutation.isPending,
       login: async input => {
         const result = await loginMutation.mutateAsync(input);
+        resetSocialScope(client);
         client.clear();
         setUser(result.user);
         return result.user;
       },
       register: async input => {
         const result = await registerMutation.mutateAsync(input);
+        resetSocialScope(client);
         client.clear();
         setUser(result.user);
         return result.user;
       },
       logout: () => {
+        resetSocialScope(client);
         authApi.logout();
         client.cancelQueries();
         client.clear();

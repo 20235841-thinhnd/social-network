@@ -1,10 +1,13 @@
-import { Heart, MessageCircle, MoreHorizontal, Pencil, Reply, Send, Trash2 } from 'lucide-react';
+import { Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
-import { usePostActions } from '../hooks/useSocialQueries';
-import type { Comment, Post } from '../types';
-import { Avatar, Button, Card, Modal } from './ui';
+import { useDeleteComment, usePostActions } from '../hooks/useSocialQueries';
+import { useAsyncAction } from '../hooks/useAsyncAction';
+import type { Post } from '../types';
+import { CommentItem } from './CommentItem';
+import { ReportPostDialog } from './ReportPostDialog';
+import { Avatar, Button, Card, ErrorNotice, Modal } from './ui';
 
 const relativeTime = (date: string) => {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
@@ -14,79 +17,40 @@ const relativeTime = (date: string) => {
   return `${Math.floor(minutes / 1440)}d`;
 };
 
-function CommentItem({
-  comment,
-  onReply,
-}: {
-  comment: Comment;
-  onReply: (id: string, content: string) => void;
-}) {
-  const [replying, setReplying] = useState(false);
-  const [text, setText] = useState('');
-  return (
-    <div className="flex gap-2.5">
-      <Avatar src={comment.author.avatar} name={comment.author.name} size="sm" />
-      <div className="min-w-0 flex-1">
-        <div className="rounded-xl bg-slate-50 px-3 py-2">
-          <span className="text-sm font-bold text-slate-800">{comment.author.name}</span>
-          <p className="mt-0.5 text-sm leading-5 text-slate-600">{comment.content}</p>
-        </div>
-        <button
-          onClick={() => setReplying(!replying)}
-          className="mt-1 inline-flex items-center gap-1 px-2 text-xs font-semibold text-slate-500 hover:text-violet-600"
-        >
-          <Reply className="size-3" />
-          Reply
-        </button>
-        {replying && (
-          <form
-            className="mt-2 flex gap-2"
-            onSubmit={e => {
-              e.preventDefault();
-              if (text.trim()) {
-                onReply(comment.id, text);
-                setText('');
-                setReplying(false);
-              }
-            }}
-          >
-            <input
-              value={text}
-              onChange={e => setText(e.target.value)}
-              autoFocus
-              placeholder="Write a reply…"
-              className="min-w-0 flex-1 rounded-lg bg-slate-50 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-violet-200"
-            />
-            <button aria-label="Send reply" className="text-violet-600">
-              <Send className="size-4" />
-            </button>
-          </form>
-        )}
-        {comment.replies.map(reply => (
-          <div key={reply.id} className="mt-2 pl-3">
-            <CommentItem comment={reply} onReply={onReply} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function PostCard({ post }: { post: Post }) {
   const { user } = useAuth();
   const actions = usePostActions();
+  const removeComment = useDeleteComment();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [editText, setEditText] = useState(post.content);
+  const likeAction = useAsyncAction();
+  const commentAction = useAsyncAction();
+  const editAction = useAsyncAction();
+  const deleteAction = useAsyncAction();
   const ownPost = user?.id === post.author.id;
-  const addComment = async (parentId?: string, content = comment) => {
-    if (!content.trim()) return;
-    await actions.comment.mutateAsync({ postId: post.id, content: content.trim(), parentId });
-    if (!parentId) setComment('');
-    setCommentsOpen(true);
+  const addComment = async () => {
+    if (!comment.trim()) return;
+    const sent = await commentAction.run(
+      () => actions.comment.mutateAsync({ postId: post.id, content: comment.trim() }),
+      'Could not send your comment. Your draft is still here. Please try again.'
+    );
+    if (sent) setComment('');
+  };
+  const toggleLike = () =>
+    likeAction.run(
+      () => actions.like.mutateAsync(post.id),
+      'Could not update your like. Please try again.'
+    );
+  const closeEdit = () => {
+    if (!editAction.isRunning()) setEditOpen(false);
+  };
+  const closeDelete = () => {
+    if (!deleteAction.isRunning()) setDeleteOpen(false);
   };
 
   return (
@@ -107,10 +71,11 @@ export function PostCard({ post }: { post: Post }) {
               @{post.author.username} · {relativeTime(post.createdAt)}
             </p>
           </div>
-          {ownPost && (
+          {user && (
             <div className="relative">
               <button
                 aria-label="Post actions"
+                aria-expanded={menuOpen}
                 onClick={() => setMenuOpen(!menuOpen)}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
               >
@@ -118,26 +83,44 @@ export function PostCard({ post }: { post: Post }) {
               </button>
               {menuOpen && (
                 <div className="absolute right-0 z-10 mt-1 w-36 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                  <button
-                    onClick={() => {
-                      setEditOpen(true);
-                      setMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50"
-                  >
-                    <Pencil className="size-4" />
-                    Edit post
-                  </button>
-                  <button
-                    onClick={() => {
-                      setDeleteOpen(true);
-                      setMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
-                  >
-                    <Trash2 className="size-4" />
-                    Delete
-                  </button>
+                  {ownPost ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          setEditText(post.content);
+                          editAction.clearError();
+                          setEditOpen(true);
+                          setMenuOpen(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-50"
+                      >
+                        <Pencil className="size-4" />
+                        Edit post
+                      </button>
+                      <button
+                        onClick={() => {
+                          deleteAction.clearError();
+                          setDeleteOpen(true);
+                          setMenuOpen(false);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="size-4" />
+                        Delete
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setReportOpen(true);
+                        setMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
+                    >
+                      <Flag className="size-4" />
+                      Report post
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -153,96 +136,130 @@ export function PostCard({ post }: { post: Post }) {
       <div className="px-4 py-3 sm:px-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 text-xs text-slate-500">
           <span>{post.likesCount.toLocaleString()} likes</span>
-          <button onClick={() => setCommentsOpen(!commentsOpen)}>
+          <button
+            onClick={() => setCommentsOpen(!commentsOpen)}
+            disabled={actions.comment.isPending || removeComment.isPending}
+          >
             {post.commentsCount} comments
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2 pt-2">
           <Button
             variant="ghost"
-            onClick={() => actions.like.mutate(post.id)}
+            onClick={() => {
+              void toggleLike();
+            }}
+            loading={likeAction.pending || actions.like.isLikePending(post.id)}
+            aria-pressed={post.isLiked}
             className={post.isLiked ? '!text-rose-600' : ''}
           >
             <Heart className={`size-5 ${post.isLiked ? 'fill-current' : ''}`} />
             {post.isLiked ? 'Liked' : 'Like'}
           </Button>
-          <Button variant="ghost" onClick={() => setCommentsOpen(!commentsOpen)}>
+          <Button
+            variant="ghost"
+            onClick={() => setCommentsOpen(!commentsOpen)}
+            disabled={actions.comment.isPending || removeComment.isPending}
+          >
             <MessageCircle className="size-5" />
             Comment
           </Button>
         </div>
-        {commentsOpen && (
-          <div className="mt-3 border-t border-slate-100 pt-4">
-            <div className="space-y-4">
-              {post.comments.map(item => (
-                <CommentItem
-                  key={item.id}
-                  comment={item}
-                  onReply={(id, text) => addComment(id, text)}
-                />
-              ))}
-            </div>
-            <form
-              onSubmit={e => {
-                e.preventDefault();
-                addComment();
-              }}
-              className="mt-4 flex gap-2"
-            >
-              <Avatar src={user?.avatar} name={user?.name ?? 'User'} size="sm" />
-              <input
-                value={comment}
-                onChange={e => setComment(e.target.value)}
-                placeholder="Write a comment…"
-                className="min-w-0 flex-1 rounded-xl bg-slate-50 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-200"
+        <ErrorNotice message={likeAction.error} className="mt-2" />
+        <div hidden={!commentsOpen} className="mt-3 border-t border-slate-100 pt-4">
+          <div className="space-y-4">
+            {post.comments.map(item => (
+              <CommentItem
+                key={item.id}
+                comment={item}
+                onReply={(id, text) =>
+                  actions.comment.mutateAsync({ postId: post.id, content: text, parentId: id })
+                }
+                onDelete={id => removeComment.mutateAsync(id)}
+                isDeleting={removeComment.isDeleting}
               />
-              <button
-                aria-label="Send comment"
-                className="text-violet-600 disabled:opacity-40"
-                disabled={!comment.trim()}
-              >
-                <Send className="size-5" />
-              </button>
-            </form>
+            ))}
           </div>
-        )}
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              void addComment();
+            }}
+            className="mt-4 flex gap-2"
+          >
+            <Avatar src={user?.avatar} name={user?.name ?? 'User'} size="sm" />
+            <input
+              value={comment}
+              disabled={commentAction.pending}
+              onChange={e => setComment(e.target.value)}
+              placeholder="Write a comment…"
+              className="min-w-0 flex-1 rounded-xl bg-slate-50 px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-200"
+            />
+            <Button
+              type="submit"
+              aria-label="Send comment"
+              variant="ghost"
+              className="min-h-8 px-2 !text-violet-600"
+              loading={commentAction.pending}
+              disabled={!comment.trim()}
+            >
+              <Send className="size-5" />
+            </Button>
+          </form>
+          <ErrorNotice message={commentAction.error} className="mt-2" />
+        </div>
       </div>
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit post">
+      <Modal open={editOpen} onClose={closeEdit} title="Edit post" busy={editAction.pending}>
         <textarea
           value={editText}
           onChange={e => setEditText(e.target.value)}
           rows={5}
+          disabled={editAction.pending}
           className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
         />
+        <ErrorNotice message={editAction.error} className="mt-3" />
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setEditOpen(false)}>
+          <Button variant="ghost" onClick={closeEdit} disabled={editAction.pending}>
             Cancel
           </Button>
           <Button
-            loading={actions.update.isPending}
+            loading={editAction.pending}
+            disabled={!editText.trim() && !post.image}
             onClick={async () => {
-              await actions.update.mutateAsync({ id: post.id, content: editText });
-              setEditOpen(false);
+              const saved = await editAction.run(
+                () => actions.update.mutateAsync({ id: post.id, content: editText }),
+                'Could not save this post. Your changes are still here. Please try again.'
+              );
+              if (saved) setEditOpen(false);
             }}
           >
             Save changes
           </Button>
         </div>
       </Modal>
-      <Modal open={deleteOpen} onClose={() => setDeleteOpen(false)} title="Delete this post?">
+      <Modal
+        open={deleteOpen}
+        onClose={closeDelete}
+        title="Delete this post?"
+        busy={deleteAction.pending}
+      >
         <p className="text-sm leading-6 text-slate-600">
           This action cannot be undone. The post and its comments will be permanently removed.
         </p>
+        <ErrorNotice message={deleteAction.error} className="mt-3" />
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+          <Button variant="ghost" onClick={closeDelete} disabled={deleteAction.pending}>
             Keep post
           </Button>
           <Button
             variant="danger"
-            loading={actions.remove.isPending}
+            loading={deleteAction.pending}
             onClick={async () => {
-              await actions.remove.mutateAsync(post.id);
-              setDeleteOpen(false);
+              const removed = await deleteAction.run(
+                () => actions.remove.mutateAsync(post.id),
+                'Could not delete this post. Please try again.'
+              );
+              if (removed) setDeleteOpen(false);
             }}
           >
             <Trash2 className="size-4" />
@@ -250,6 +267,14 @@ export function PostCard({ post }: { post: Post }) {
           </Button>
         </div>
       </Modal>
+      {!ownPost && user && (
+        <ReportPostDialog
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          postId={post.id}
+          authorName={post.author.name}
+        />
+      )}
     </Card>
   );
 }
