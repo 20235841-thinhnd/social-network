@@ -1,12 +1,21 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { API_CONFIG } from '../constants/config';
+import { connectionPagesKey } from '../constants/queryKeys';
 import { commentsApi } from '../services/api/comments.api';
 import { messagesApi } from '../services/api/messages.api';
 import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
 import { usersApi } from '../services/api/users.api';
 import { authApi } from '../services/api/auth.api';
-import type { UpdateProfileInput, User } from '../types';
+import type { Paginated, Post, UpdateProfileInput, User } from '../types';
+import { assertPageProgress, nextPageParam } from '../utils/pagination';
 import { projectSocialPost, projectSocialUser } from './socialCache';
 import { useFollowMutation, useLikeMutation } from './useSocialMutations';
 import { reportsApi } from '../services/api/reports.api';
@@ -20,28 +29,41 @@ const invalidateSocial = (client: ReturnType<typeof useQueryClient>) =>
 
 export function useNewsFeed() {
   const client = useQueryClient();
-  return useInfiniteQuery({
+  // Shared social requests reconcile together, including a like overlapping a follow.
+  const pendingSocialWrites = useIsMutating({ mutationKey: ['social'] });
+  const pendingPostWrites = useIsMutating({ mutationKey: ['post-write'] });
+  const query = useInfiniteQuery({
     queryKey: ['feed'],
     queryFn: async ({ pageParam }) => {
       const page = await postsApi.getNewsFeed(pageParam, API_CONFIG.pageSize);
+      assertPageProgress(page, client.getQueryData<InfiniteData<Paginated<Post>>>(['feed'])?.pages);
       return { ...page, data: page.data.map(post => projectSocialPost(client, post)) };
     },
     initialPageParam: 1,
-    getNextPageParam: last => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+    getNextPageParam: nextPageParam,
   });
+  return { ...query, isPaginationBlocked: pendingSocialWrites > 0 || pendingPostWrites > 0 };
 }
 
 export function usePostActions() {
   const client = useQueryClient();
   const refresh = () => invalidateSocial(client);
   return {
-    create: useMutation({ mutationFn: postsApi.createPost, onSuccess: refresh }),
+    create: useMutation({
+      mutationKey: ['post-write', 'create'],
+      mutationFn: postsApi.createPost,
+      onSuccess: refresh,
+    }),
     update: useMutation({
       mutationFn: ({ id, content }: { id: string; content: string }) =>
         postsApi.updatePost(id, content),
       onSuccess: refresh,
     }),
-    remove: useMutation({ mutationFn: postsApi.deletePost, onSuccess: refresh }),
+    remove: useMutation({
+      mutationKey: ['post-write', 'delete'],
+      mutationFn: postsApi.deletePost,
+      onSuccess: refresh,
+    }),
     like: useLikeMutation(),
     comment: useMutation({
       mutationFn: ({
@@ -75,14 +97,26 @@ export function useUserPosts(id: string) {
     enabled: Boolean(id),
   });
 }
-export function useConnections(id: string, type: 'followers' | 'following') {
+export function useConnections(
+  id: string,
+  type: 'followers' | 'following',
+  options: { enabled?: boolean } = {}
+) {
   const client = useQueryClient();
-  return useQuery({
-    queryKey: ['connections', id, type],
-    queryFn: async () =>
-      (await usersApi.connections(id, type)).map(user => projectSocialUser(client, user)),
-    enabled: Boolean(id),
+  const queryKey = connectionPagesKey(id, type);
+  const pendingSocialWrites = useIsMutating({ mutationKey: ['social'] });
+  const query = useInfiniteQuery({
+    queryKey,
+    queryFn: async ({ pageParam }) => {
+      const page = await usersApi.connections(id, type, pageParam, API_CONFIG.connectionsPageSize);
+      assertPageProgress(page, client.getQueryData<InfiniteData<Paginated<User>>>(queryKey)?.pages);
+      return { ...page, data: page.data.map(user => projectSocialUser(client, user)) };
+    },
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: Boolean(id) && options.enabled !== false,
   });
+  return { ...query, isPaginationBlocked: pendingSocialWrites > 0 };
 }
 export function useSearchUsers(query: string) {
   const client = useQueryClient();

@@ -22,6 +22,7 @@ import type { UpdateProfileInput } from '../types';
 import { asApiError, getErrorMessage } from '../services/api/apiClient';
 import { formatImageSize, prepareImageValue } from '../services/media/images';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
+import { uniqueItems } from '../utils/pagination';
 
 export function ProfilePage() {
   const { user: me } = useAuth();
@@ -29,7 +30,9 @@ export function ProfilePage() {
   const profile = useUser(id);
   const posts = useUserPosts(id);
   const [list, setList] = useState<'followers' | 'following' | null>(null);
-  const connections = useConnections(id, list ?? 'followers');
+  const connections = useConnections(id, list ?? 'followers', {
+    enabled: Boolean(list) && Boolean(profile.data),
+  });
   useEffect(() => {
     setList(null);
   }, [id]);
@@ -52,6 +55,12 @@ export function ProfilePage() {
     );
   const user = profile.data;
   const own = me?.id === user.id;
+  const connectionPreview = uniqueItems(
+    connections.data?.pages.flatMap(page => page.data) ?? []
+  ).slice(0, 6);
+  const connectionTotal =
+    connections.data?.pages.at(-1)?.meta.total ??
+    (list === 'following' ? user.followingCount : user.followersCount);
   return (
     <div className="pb-20 lg:pb-0">
       {profile.isError && (
@@ -145,33 +154,65 @@ export function ProfilePage() {
           <LoadingState />
         ) : (
           <div className="space-y-2">
-            {connections.isError && (
+            {connections.isError && !connections.isFetchNextPageError && (
               <ErrorNotice
                 message={getErrorMessage(
                   connections.error,
                   `Could not load ${list}. Please try again.`
                 )}
-                onRetry={() => void connections.refetch()}
-                retrying={connections.isFetching}
+                onRetry={() => {
+                  if (!connections.isPaginationBlocked)
+                    void connections.refetch({ cancelRefetch: false });
+                }}
+                retrying={connections.isFetching || connections.isPaginationBlocked}
               />
             )}
-            {!connections.isError && !connections.data?.length && (
-              <p className="py-4 text-center text-sm text-slate-500">No {list} yet.</p>
-            )}
-            {connections.data?.map(person => (
-              <Link
-                onClick={() => setList(null)}
-                key={person.id}
-                to={`/profile/${person.id}`}
-                className="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50"
-              >
-                <Avatar src={person.avatar} name={person.name} />
-                <div>
-                  <p className="text-sm font-bold">{person.name}</p>
-                  <p className="text-xs text-slate-500">@{person.username}</p>
+            {!connections.isError &&
+              !connectionPreview.length &&
+              connectionTotal === 0 &&
+              !connections.isFetching &&
+              !connections.isPaginationBlocked && (
+                <p className="py-4 text-center text-sm text-slate-500">No {list} yet.</p>
+              )}
+            {!connectionPreview.length &&
+              (connections.isFetching || connections.isPaginationBlocked) && (
+                <p role="status" className="py-4 text-center text-sm text-slate-500">
+                  Updating connections…
+                </p>
+              )}
+            {!connections.isError &&
+              !connectionPreview.length &&
+              connectionTotal > 0 &&
+              !connections.isFetching &&
+              !connections.isPaginationBlocked && (
+                <p className="py-4 text-center text-sm text-slate-500">
+                  Open the full list to load these accounts.
+                </p>
+              )}
+            {connectionPreview.length > 0 && (
+              <>
+                <p className="text-xs text-slate-500">
+                  Showing {connectionPreview.length.toLocaleString()} of{' '}
+                  {connectionTotal.toLocaleString()} {list}
+                </p>
+                <div className="max-h-[min(20rem,45dvh)] space-y-2 overflow-y-auto pr-1">
+                  {connectionPreview.map(person => (
+                    <Link
+                      onClick={() => setList(null)}
+                      key={person.id}
+                      to={`/profile/${person.id}`}
+                      className="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50"
+                    >
+                      <Avatar src={person.avatar} name={person.name} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{person.name}</p>
+                        <p className="truncate text-xs text-slate-500">@{person.username}</p>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
-              </Link>
-            ))}
+              </>
+            )}
             <Link
               to={`/profile/${id}/${list}`}
               onClick={() => setList(null)}

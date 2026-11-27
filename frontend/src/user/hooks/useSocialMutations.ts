@@ -116,7 +116,8 @@ function useSocialMutation(kind: 'like' | 'follow') {
             client,
             findCachedUser(client, variables.actor.id) ?? variables.actor,
             target,
-            fields.isFollowing
+            fields.isFollowing,
+            context?.kind === 'follow' ? context.before.isFollowing : undefined
           );
       }
     },

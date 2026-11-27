@@ -88,6 +88,16 @@ Chỉ bình luận hoặc trả lời do tài khoản hiện tại viết mới 
 
 API adapter dùng `POST /reports` với `{ type: 'POST', targetId, reason }` và `DELETE /comments/:id` theo đặc tả; DTO thực tế vẫn cần đối chiếu khi backend sẵn sàng. Mock lấy người thao tác từ phiên đăng nhập, kiểm tra quyền sở hữu và chặn báo cáo trùng. Báo cáo demo lưu riêng ở `circlo_mock_post_reports_v1`, chưa chuyển vào kho dữ liệu quản trị của Hang; khi dùng API thật, backend đảm nhiệm việc lưu báo cáo và đưa vào luồng kiểm duyệt. Bình luận demo và việc xóa vẫn chỉ tồn tại trong phiên trang hiện tại.
 
+## Feed và Connections
+
+Feed tự tải một trang khi cuộn gần cuối, đồng thời có nút **Load more posts** và **Refresh**. Giao diện phân biệt tải lần đầu, tải thêm, danh sách rỗng và hết bài. Lỗi tải thêm giữ nguyên các bài đã tải và thử lại đúng trang lỗi; lỗi làm mới yêu cầu tải lại thành công trước khi tải tiếp. Làm mới không xóa bản nháp đăng bài.
+
+Trang Followers/Following tải từng trang 20 người, hiển thị tổng số từ API và số người đã tải, có chuyển tab, **Load more** và **Refresh list**. Popup trên hồ sơ chỉ truy vấn khi mở, xem trước tối đa 6 người trong vùng cuộn và dẫn tới danh sách đầy đủ qua **View all**. Các trang trùng ID được gộp, giữ nguyên vị trí và cập nhật trường dữ liệu mới.
+
+Trong lúc like/follow hoặc thêm/xóa bài đang gửi, phần tải tiếp liên quan được khóa. Sau khi các thao tác hoàn tất, frontend tải lại những trang đã có để xây lại ranh giới phân trang. Danh sách không chèn người vừa follow vào một vị trí chưa biết; người vừa unfollow chỉ bị bỏ sau khi xác nhận thành công. Cache phân trang vẫn đồng bộ trạng thái follow và số đếm với hồ sơ/tìm kiếm/bảng tin.
+
+API dự kiến: `GET /posts/feed?page=1&limit=3` và `GET /users/:id/followers?page=1&limit=20` hoặc `/following`, trả `{ data: [...], meta: { page, limit, total, hasMore } }`. Adapter Connections vẫn chấp nhận mảng đầy đủ `User[]` từ endpoint cũ và coi là một trang đã kết thúc. Phản hồi sai trang, trang rỗng nhưng còn dữ liệu, hoặc tải thêm toàn ID đã có sẽ báo lỗi để tránh tải lặp; dùng **Refresh**/**Refresh list** để khôi phục. Cần đối chiếu DTO và thứ tự sắp xếp ổn định khi backend sẵn sàng.
+
 ## Kiểm tra
 
 ```powershell

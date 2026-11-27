@@ -125,10 +125,14 @@ export const mockApi = {
   },
   forgotPassword: (email: string) => wait({ message: `Reset instructions prepared for ${email}` }),
   async feed(page: number, limit: number): Promise<Paginated<Post>> {
+    const viewerId = currentUserId;
+    const sorted = [...posts].sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id)
+    );
     const start = (page - 1) * limit;
     return wait({
-      data: posts.slice(start, start + limit).map(post => projectPost(post, currentUserId)),
-      meta: { page, limit, total: posts.length, hasMore: start + limit < posts.length },
+      data: sorted.slice(start, start + limit).map(post => projectPost(post, viewerId)),
+      meta: { page, limit, total: sorted.length, hasMore: start + limit < sorted.length },
     });
   },
   async createPost(input: CreatePostInput) {
@@ -255,15 +259,23 @@ export const mockApi = {
     social.toggleFollow(viewerId, id);
     return wait(projectUser(user, viewerId));
   },
-  async connections(id: string, type: 'followers' | 'following') {
+  async connections(
+    id: string,
+    type: 'followers' | 'following',
+    page: number,
+    limit: number
+  ): Promise<Paginated<User>> {
     if (!findUser(id)) fail('User not found', 404);
-    return wait(
-      social
-        .connectionIds(id, type)
-        .map(connectionId => findUser(connectionId))
-        .filter((user): user is User => Boolean(user))
-        .map(user => projectUser(user, currentUserId))
-    );
+    const viewerId = currentUserId;
+    const people = social
+      .connectionIds(id, type)
+      .map(connectionId => findUser(connectionId))
+      .filter((user): user is User => Boolean(user));
+    const start = (page - 1) * limit;
+    return wait({
+      data: people.slice(start, start + limit).map(user => projectUser(user, viewerId)),
+      meta: { page, limit, total: people.length, hasMore: start + limit < people.length },
+    });
   },
   async getNotifications(page: number, limit: number) {
     const sorted = [...notifications].sort(

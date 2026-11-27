@@ -1,5 +1,6 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { TOKEN_KEY } from '../constants/config';
+import { connectionPagesKey } from '../constants/queryKeys';
 import type { Comment, Paginated, Post, User } from '../types';
 
 export interface SocialScope {
@@ -157,9 +158,17 @@ export function updateCachedPosts(client: QueryClient, mapPost: (post: Post) => 
 export function updateCachedUser(client: QueryClient, id: string, update: (user: User) => User) {
   const mapUser = (user: User) => (user.id === id ? update(user) : user);
   client.setQueriesData<User>({ queryKey: ['user'] }, user => (user ? mapUser(user) : user));
-  for (const prefix of ['users-search', 'connections']) {
-    client.setQueriesData<User[]>({ queryKey: [prefix] }, users => users?.map(mapUser));
-  }
+  client.setQueriesData<User[]>({ queryKey: ['users-search'] }, users => users?.map(mapUser));
+  client.setQueriesData<InfiniteData<Paginated<User>>>(
+    { queryKey: ['connections'], predicate: query => query.queryKey[3] === 'pages' },
+    data =>
+      data
+        ? {
+            ...data,
+            pages: data.pages.map(page => ({ ...page, data: page.data.map(mapUser) })),
+          }
+        : data
+  );
   updateCachedPosts(client, post => mapPostUsers(post, mapUser));
 }
 
@@ -180,11 +189,16 @@ export function findCachedUser(client: QueryClient, id: string): User | undefine
   for (const [, user] of client.getQueriesData<User>({ queryKey: ['user'] })) {
     if (user?.id === id) return user;
   }
-  for (const prefix of ['users-search', 'connections']) {
-    for (const [, users] of client.getQueriesData<User[]>({ queryKey: [prefix] })) {
-      const user = users?.find(item => item.id === id);
-      if (user) return user;
-    }
+  for (const [, users] of client.getQueriesData<User[]>({ queryKey: ['users-search'] })) {
+    const user = users?.find(item => item.id === id);
+    if (user) return user;
+  }
+  for (const [, data] of client.getQueriesData<InfiniteData<Paginated<User>>>({
+    queryKey: ['connections'],
+    predicate: query => query.queryKey[3] === 'pages',
+  })) {
+    const user = data?.pages.flatMap(page => page.data).find(item => item.id === id);
+    if (user) return user;
   }
   for (const [, data] of client.getQueriesData<InfiniteData<Paginated<Post>>>({
     queryKey: ['feed'],
@@ -274,15 +288,26 @@ export function reconcileConnectionLists(
   client: QueryClient,
   actor: User,
   target: User,
-  followed: boolean
+  followed: boolean,
+  previouslyFollowed?: boolean
 ) {
+  const delta =
+    previouslyFollowed === undefined ? 0 : Number(followed) - Number(previouslyFollowed);
   const updateList = (owner: string, type: 'followers' | 'following', person: User) => {
-    client.setQueryData<User[]>(['connections', owner, type], people => {
-      if (!people) return people;
-      if (!followed) return people.filter(user => user.id !== person.id);
-      return people.some(user => user.id === person.id) ? people : [...people, person];
+    client.setQueryData<InfiniteData<Paginated<User>>>(connectionPagesKey(owner, type), data => {
+      if (!data) return data;
+      return {
+        ...data,
+        pages: data.pages.map(page => ({
+          ...page,
+          data: followed ? page.data : page.data.filter(user => user.id !== person.id),
+          meta: { ...page.meta, total: Math.max(0, page.meta.total + delta) },
+        })),
+      };
     });
   };
+  // New follows are positioned by the server on the final refetch, never inserted
+  // into an arbitrary partial page. Pagination stays blocked while writes settle.
   updateList(actor.id, 'following', target);
   updateList(target.id, 'followers', { ...actor, isFollowing: false });
 }
