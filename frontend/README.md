@@ -102,14 +102,25 @@ API dự kiến: `GET /posts/feed?page=1&limit=3` và `GET /users/:id/followers?
 
 ```powershell
 npm run typecheck
+npm run typecheck:tests
 npm run build
-npm run test:e2e
-npm run test:errors
+npm test
 ```
 
-E2E kiểm tra khôi phục phiên, phân quyền Admin/User, đăng ký và sửa hồ sơ, bài viết, bình luận, follow, thông báo, tin nhắn, menu Admin và bố cục mobile. Trên Windows công cụ dùng Chrome đã cài; máy khác chạy `npx playwright install chromium` trước. Có thể chọn browser bằng biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Server kiểm tra dùng cổng 5175.
+`npm test` chạy lần lượt hai bộ trình duyệt bên dưới. Có thể chạy riêng bằng `npm run test:e2e` hoặc `npm run test:errors`. `typecheck:tests` kiểm tra kiểu của mã test, fixture và cấu hình Playwright, tách khỏi mã ứng dụng.
 
-`test:errors` dùng cổng 5176, bật API adapter Axios thật và giả lập phản hồi HTTP bằng Playwright; không cần backend chạy. Bộ này kiểm tra lỗi đăng/sửa/xóa bài, like, bình luận/trả lời, lưu hồ sơ và tải bảng tin. Khi gửi thất bại, nội dung và ảnh đã chọn được giữ để sửa hoặc gửi lại; trong lúc chờ, nút gửi bị khóa để tránh gửi trùng. Lỗi tải dữ liệu có nút **Try again** và vẫn giữ nội dung đã tải.
+| Bộ kiểm tra                           | Nội dung                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `integration.spec.ts`                 | Khôi phục phiên, phân quyền Admin/User, đăng ký/hồ sơ, bài viết/bình luận, tìm kiếm/follow, thông báo/tin nhắn, menu Admin và bố cục mobile |
+| `api-errors/auth.spec.ts`             | Đăng nhập thất bại/thử lại, kiểm tra mật khẩu ngắn, giữ form đăng ký khi lỗi, quên mật khẩu không phát sinh lỗi chưa xử lý                  |
+| `api-errors/images.spec.ts`           | Đổi/bỏ/chọn lại ảnh, sai định dạng/rỗng/quá dung lượng/hỏng, avatar và cover độc lập, payload xóa ảnh và bytes ảnh mới                      |
+| `api-errors/user-errors.spec.ts`      | Lỗi đăng/sửa/xóa bài, like, bình luận/trả lời, lưu hồ sơ, lỗi mạng và thử lại Feed/Connections                                              |
+| `api-errors/feed-connections.spec.ts` | Tải thêm tự động/thủ công, giữ bản nháp khi lỗi, phân trang/tổng số/trùng ID, làm mới phục hồi, popup trên mobile                           |
+| `api-errors/social-flows.spec.ts`     | Like/follow cập nhật ngay và đồng bộ cache, thao tác đồng thời, báo cáo bài, quyền và luồng xóa bình luận/nhánh trả lời                     |
+
+Trên Windows công cụ dùng Chrome đã cài; máy khác chạy `npx playwright install chromium` trước. Có thể chọn browser bằng biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. E2E dùng mock ở cổng 5175. Bộ `test:errors` dùng cổng 5176, bật API adapter Axios thật và giả lập phản hồi HTTP bằng Playwright; không cần backend chạy. Các test kiểm tra lỗi JavaScript chưa xử lý và yêu cầu HTTP ngoài dự kiến, đồng thời dùng tín hiệu chờ có kiểm soát cho thao tác đang gửi. Kiểm tra tải tự động có cả cuộn trang với observer thật và observer điều khiển riêng để kiểm tra chính xác thao tác đồng thời; các trường hợp tải thủ công tắt observer.
+
+Khi test thất bại, ảnh chụp và trace nằm trong `test-results/e2e` hoặc `test-results/api-errors`; Playwright in đường dẫn và lệnh mở trace trong terminal. Kết quả test không đưa vào Git. Các bộ này chưa xác nhận backend, gửi email thực tế hay upload Cloudinary; cần kiểm tra tích hợp sau khi nhóm chốt API và dịch vụ lưu ảnh.
 
 ## Tích hợp với hang
 

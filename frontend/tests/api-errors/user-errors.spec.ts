@@ -266,6 +266,10 @@ test('loading more failure keeps the first feed page and retries only the missin
   page,
   api,
 }) => {
+  // Exercise the manual fallback independently from automatic scrolling.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'IntersectionObserver', { value: undefined, configurable: true });
+  });
   const requestedPages: number[] = [];
   let failing = true;
   const second = { ...api.post, id: 'p2', content: 'A post on the second page' };
