@@ -3,19 +3,21 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import {
   Avatar,
-  Button,
   Card,
   EmptyState,
+  ErrorNotice,
   Input,
   LoadingState,
   PageHeader,
 } from '../components/ui';
-import { useFollow, useSearchUsers } from '../hooks/useSocialQueries';
+import { FollowButton } from '../components/FollowButton';
+import { useSearchUsers } from '../hooks/useSocialQueries';
+import { getErrorMessage } from '../services/api/apiClient';
 
 export function SearchPage() {
   const [query, setQuery] = useState('');
+  const hasQuery = query.trim().length > 0;
   const results = useSearchUsers(query);
-  const follow = useFollow();
   return (
     <div className="mx-auto max-w-2xl pb-20 lg:pb-0">
       <PageHeader
@@ -32,7 +34,7 @@ export function SearchPage() {
           className="h-12 pl-12"
         />
       </div>
-      {!query && (
+      {!hasQuery && (
         <EmptyState
           icon={<UserSearch className="size-5" />}
           title="Who are you looking for?"
@@ -40,7 +42,15 @@ export function SearchPage() {
         />
       )}
       {results.isLoading && <LoadingState label="Searching people…" />}
-      {query && results.data?.length === 0 && (
+      {hasQuery && results.isError && (
+        <ErrorNotice
+          className="mb-4"
+          message={getErrorMessage(results.error, 'Could not search people. Please try again.')}
+          onRetry={() => void results.refetch()}
+          retrying={results.isFetching}
+        />
+      )}
+      {hasQuery && !results.isError && results.data?.length === 0 && (
         <EmptyState
           icon={<UserSearch className="size-5" />}
           title="No people found"
@@ -58,12 +68,7 @@ export function SearchPage() {
               <p className="text-sm text-slate-500">@{user.username}</p>
               <p className="mt-1 truncate text-xs text-slate-500">{user.bio}</p>
             </Link>
-            <Button
-              variant={user.isFollowing ? 'secondary' : 'primary'}
-              onClick={() => follow.mutate(user.id)}
-            >
-              {user.isFollowing ? 'Following' : 'Follow'}
-            </Button>
+            <FollowButton user={user} />
           </Card>
         ))}
       </div>

@@ -10,9 +10,10 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
-import { Button, Input, LoadingState } from '../components/ui';
+import { Button, ErrorNotice, Input, LoadingState } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useForgotPassword } from '../hooks/useSocialQueries';
+import { useAsyncAction } from '../hooks/useAsyncAction';
 import { asApiError } from '../services/api/apiClient';
 import { landingPage } from '../../shared/auth/roles';
 
@@ -223,7 +224,7 @@ export function RegisterPage() {
             required
           />
         </label>
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        <ErrorNotice message={error} />
         <Button type="submit" loading={isPending} className="w-full">
           Create account <ArrowRight className="size-4" />
         </Button>
@@ -242,10 +243,15 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const reset = useForgotPassword();
+  const action = useAsyncAction();
+  const busy = action.pending || reset.isPending;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    await reset.mutateAsync(email);
-    setSent(true);
+    const succeeded = await action.run(
+      () => reset.mutateAsync(email),
+      'Could not send the password reset link. Please try again.'
+    );
+    if (succeeded) setSent(true);
   };
   return (
     <AuthShell
@@ -260,7 +266,14 @@ export function ForgotPasswordPage() {
       {sent ? (
         <div className="text-center">
           <CheckCircle2 className="mx-auto size-14 text-emerald-500" />
-          <Button variant="secondary" className="mt-8 w-full" onClick={() => setSent(false)}>
+          <Button
+            variant="secondary"
+            className="mt-8 w-full"
+            onClick={() => {
+              action.clearError();
+              setSent(false);
+            }}
+          >
             Use another email
           </Button>
         </div>
@@ -271,12 +284,17 @@ export function ForgotPasswordPage() {
             <Input
               type="email"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              disabled={busy}
+              onChange={e => {
+                setEmail(e.target.value);
+                action.clearError();
+              }}
               className="mt-1.5"
               required
             />
           </label>
-          <Button type="submit" loading={reset.isPending} className="mt-5 w-full">
+          <ErrorNotice message={action.error} className="mt-3" />
+          <Button type="submit" loading={busy} className="mt-5 w-full">
             Send reset link
           </Button>
         </form>

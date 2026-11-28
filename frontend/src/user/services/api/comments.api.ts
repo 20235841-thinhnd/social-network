@@ -6,4 +6,8 @@ export const commentsApi = {
     API_CONFIG.useMock
       ? mockApi.comment(postId, content, parentId)
       : (await apiClient.post(`/posts/${postId}/comments`, { content, parentId })).data,
+  delete: async (commentId: string) =>
+    API_CONFIG.useMock
+      ? mockApi.deleteComment(commentId)
+      : (await apiClient.delete(`/comments/${commentId}`)).data,
 };

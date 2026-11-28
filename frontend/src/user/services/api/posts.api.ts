@@ -1,13 +1,16 @@
 import { API_CONFIG } from '../../constants/config';
 import type { CreatePostInput, Paginated, Post } from '../../types';
+import { normalizePage } from '../../utils/pagination';
 import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
 
 export const postsApi = {
-  getNewsFeed: async (page: number, limit: number): Promise<Paginated<Post>> =>
-    API_CONFIG.useMock
-      ? mockApi.feed(page, limit)
-      : (await apiClient.get('/posts/feed', { params: { page, limit } })).data,
+  getNewsFeed: async (page: number, limit: number): Promise<Paginated<Post>> => {
+    const response = API_CONFIG.useMock
+      ? await mockApi.feed(page, limit)
+      : (await apiClient.get<Paginated<Post>>('/posts/feed', { params: { page, limit } })).data;
+    return normalizePage(response, page, limit);
+  },
   createPost: async (input: CreatePostInput): Promise<Post> =>
     API_CONFIG.useMock ? mockApi.createPost(input) : (await apiClient.post('/posts', input)).data,
   updatePost: async (id: string, content: string): Promise<Post> =>
