@@ -1,41 +1,70 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { API_CONFIG } from '../constants/config';
+import { connectionPagesKey } from '../constants/queryKeys';
 import { commentsApi } from '../services/api/comments.api';
-import { followsApi } from '../services/api/follows.api';
-import { likesApi } from '../services/api/likes.api';
 import { messagesApi } from '../services/api/messages.api';
 import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
 import { usersApi } from '../services/api/users.api';
 import { authApi } from '../services/api/auth.api';
-import type { UpdateProfileInput, User } from '../types';
+import type { Paginated, Post, UpdateProfileInput, User } from '../types';
+import { assertPageProgress, nextPageParam } from '../utils/pagination';
+import { projectSocialPost, projectSocialUser } from './socialCache';
+import { useFollowMutation, useLikeMutation } from './useSocialMutations';
+import { reportsApi } from '../services/api/reports.api';
+export { useDeleteComment } from './useDeleteComment';
 
-const invalidateSocial = (client: ReturnType<typeof useQueryClient>) => {
-  client.invalidateQueries({ queryKey: ['feed'] });
-  client.invalidateQueries({ queryKey: ['user-posts'] });
-};
+const invalidateSocial = (client: ReturnType<typeof useQueryClient>) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: ['feed'] }),
+    client.invalidateQueries({ queryKey: ['user-posts'] }),
+  ]);
 
 export function useNewsFeed() {
-  return useInfiniteQuery({
+  const client = useQueryClient();
+  // Shared social requests reconcile together, including a like overlapping a follow.
+  const pendingSocialWrites = useIsMutating({ mutationKey: ['social'] });
+  const pendingPostWrites = useIsMutating({ mutationKey: ['post-write'] });
+  const query = useInfiniteQuery({
     queryKey: ['feed'],
-    queryFn: ({ pageParam }) => postsApi.getNewsFeed(pageParam, API_CONFIG.pageSize),
+    queryFn: async ({ pageParam }) => {
+      const page = await postsApi.getNewsFeed(pageParam, API_CONFIG.pageSize);
+      assertPageProgress(page, client.getQueryData<InfiniteData<Paginated<Post>>>(['feed'])?.pages);
+      return { ...page, data: page.data.map(post => projectSocialPost(client, post)) };
+    },
     initialPageParam: 1,
-    getNextPageParam: last => (last.meta.hasMore ? last.meta.page + 1 : undefined),
+    getNextPageParam: nextPageParam,
   });
+  return { ...query, isPaginationBlocked: pendingSocialWrites > 0 || pendingPostWrites > 0 };
 }
 
 export function usePostActions() {
   const client = useQueryClient();
   const refresh = () => invalidateSocial(client);
   return {
-    create: useMutation({ mutationFn: postsApi.createPost, onSuccess: refresh }),
+    create: useMutation({
+      mutationKey: ['post-write', 'create'],
+      mutationFn: postsApi.createPost,
+      onSuccess: refresh,
+    }),
     update: useMutation({
       mutationFn: ({ id, content }: { id: string; content: string }) =>
         postsApi.updatePost(id, content),
       onSuccess: refresh,
     }),
-    remove: useMutation({ mutationFn: postsApi.deletePost, onSuccess: refresh }),
-    like: useMutation({ mutationFn: likesApi.toggle, onSuccess: refresh }),
+    remove: useMutation({
+      mutationKey: ['post-write', 'delete'],
+      mutationFn: postsApi.deletePost,
+      onSuccess: refresh,
+    }),
+    like: useLikeMutation(),
     comment: useMutation({
       mutationFn: ({
         postId,
@@ -51,35 +80,55 @@ export function usePostActions() {
   };
 }
 
-export const useUser = (id: string) =>
-  useQuery({ queryKey: ['user', id], queryFn: () => usersApi.getUser(id), enabled: Boolean(id) });
-export const useUserPosts = (id: string) =>
-  useQuery({
+export function useUser(id: string) {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: ['user', id],
+    queryFn: async () => projectSocialUser(client, await usersApi.getUser(id)),
+    enabled: Boolean(id),
+  });
+}
+export function useUserPosts(id: string) {
+  const client = useQueryClient();
+  return useQuery({
     queryKey: ['user-posts', id],
-    queryFn: () => postsApi.getUserPosts(id),
+    queryFn: async () =>
+      (await postsApi.getUserPosts(id)).map(post => projectSocialPost(client, post)),
     enabled: Boolean(id),
   });
-export const useConnections = (id: string, type: 'followers' | 'following') =>
-  useQuery({
-    queryKey: ['connections', id, type],
-    queryFn: () => usersApi.connections(id, type),
-    enabled: Boolean(id),
+}
+export function useConnections(
+  id: string,
+  type: 'followers' | 'following',
+  options: { enabled?: boolean } = {}
+) {
+  const client = useQueryClient();
+  const queryKey = connectionPagesKey(id, type);
+  const pendingSocialWrites = useIsMutating({ mutationKey: ['social'] });
+  const query = useInfiniteQuery({
+    queryKey,
+    queryFn: async ({ pageParam }) => {
+      const page = await usersApi.connections(id, type, pageParam, API_CONFIG.connectionsPageSize);
+      assertPageProgress(page, client.getQueryData<InfiniteData<Paginated<User>>>(queryKey)?.pages);
+      return { ...page, data: page.data.map(user => projectSocialUser(client, user)) };
+    },
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: Boolean(id) && options.enabled !== false,
   });
-export const useSearchUsers = (query: string) =>
-  useQuery({
+  return { ...query, isPaginationBlocked: pendingSocialWrites > 0 };
+}
+export function useSearchUsers(query: string) {
+  const client = useQueryClient();
+  return useQuery({
     queryKey: ['users-search', query],
-    queryFn: () => usersApi.search(query),
+    queryFn: async () =>
+      (await usersApi.search(query)).map(user => projectSocialUser(client, user)),
     enabled: query.trim().length > 0,
   });
+}
 export function useFollow() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: followsApi.toggle,
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: ['user'] });
-      client.invalidateQueries({ queryKey: ['users-search'] });
-    },
-  });
+  return useFollowMutation();
 }
 export const useNotifications = (limit = 20, page = 1) =>
   useQuery({
@@ -110,6 +159,7 @@ export function useSendMessage() {
   });
 }
 export const useForgotPassword = () => useMutation({ mutationFn: authApi.forgotPassword });
+export const useReportPost = () => useMutation({ mutationFn: reportsApi.create, retry: false });
 export function useUpdateProfile(onSuccess: (user: User) => void) {
   const client = useQueryClient();
   return useMutation({

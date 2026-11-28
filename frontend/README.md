@@ -62,15 +62,65 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 Đặt `VITE_USE_MOCK_API=false` để các API adapter User gọi backend. `VITE_API_URL` của nền `hang` vẫn được chấp nhận nếu không khai báo `VITE_API_BASE_URL`. Giao diện quản trị tiếp tục dùng store demo cũ; việc nối API Admin là công việc riêng. Xác thực thực tế cần được kiểm tra ở backend.
 
+## Chọn ảnh User
+
+Bài viết hỗ trợ một ảnh; avatar và ảnh bìa có bộ chọn riêng. Có thể xem trước, thay, bỏ ảnh và chọn lại cùng một file. File rỗng, sai định dạng, quá dung lượng hoặc không mở được sẽ báo lỗi và giữ nguyên ảnh hợp lệ trước đó. Trong lúc kiểm tra ảnh hoặc gửi dữ liệu, các thao tác liên quan được khóa; gửi thất bại vẫn giữ nội dung và ảnh đã chọn.
+
+Cấu hình mặc định ở `src/user/constants/images.ts`: JPG, PNG, WebP, GIF; tối đa 5 MB (5 × 1024 × 1024 byte) mỗi ảnh. Đây là giới hạn phía frontend trong lúc chờ thống nhất với backend; backend vẫn cần kiểm tra file theo chính sách chung.
+
+`useImageSelection` giữ riêng file gốc, preview và URL của ảnh đã lưu. `services/media/images.ts` cung cấp `prepareImageValue` để chuẩn bị giá trị gửi API; hiện adapter này vẫn mã hóa file thành data URL để tương thích mock/JSON API cũ. Bỏ ảnh gửi chuỗi rỗng theo quy ước demo hiện tại. Giao diện không gửi URL preview thay cho URL đã upload.
+
+Chưa có upload Cloudinary. Khi nhóm chốt API, thay nhánh xử lý file trong `prepareImageValue` bằng upload và trả URL lưu trữ; thống nhất response URL/ID, cách xóa ảnh và xử lý ảnh đã upload nhưng chưa lưu được bài/hồ sơ. Không cần viết lại phần chọn ảnh. Hồ sơ mock còn lưu trong trình duyệt nên ảnh lớn có thể vượt dung lượng lưu trữ; khi lưu thất bại, bản nháp và hồ sơ cũ được giữ nguyên.
+
+## Like và follow
+
+Like/unlike và follow/unfollow cập nhật trạng thái, số đếm ngay khi bấm và đồng bộ giữa bảng tin, hồ sơ, tìm kiếm và danh sách kết nối. Nút khóa theo từng bài/người đang gửi; các bản hiển thị cùng một đối tượng dùng chung yêu cầu để tránh toggle trùng. Khi API lỗi, chỉ trạng thái của thao tác thất bại được khôi phục và có thông báo để thử lại. Không có nút tự follow tài khoản đang đăng nhập.
+
+Cache giữ các thay đổi đang chờ khi có truy vấn tải lại và chỉ đối chiếu lại toàn bộ dữ liệu khi các yêu cầu like/follow đã hoàn tất. Đổi tài khoản xóa trạng thái chờ của phiên cũ. Trong danh sách following của chính mình, hàng chỉ được bỏ sau khi unfollow thành công để lỗi gửi vẫn hiển thị tại đúng người.
+
+Mock lưu quan hệ follow và lượt like theo từng tài khoản trong `circlo_mock_social_v1`; tải lại trang vẫn giữ thay đổi. Số follower/following được tính từ các quan hệ giữa các tài khoản mẫu và khớp danh sách. Tổng like giữ phần số liệu mẫu cộng với lượt like của các tài khoản demo. Nội dung bài mới/sửa/xóa vẫn chỉ tồn tại trong phiên trang hiện tại. Khi bật API thật, frontend tiếp tục gọi các endpoint like/follow hiện có; lưu trữ và kiểm tra quan hệ thực tế do backend đảm nhiệm.
+
+## Báo cáo bài viết và xóa bình luận
+
+Menu dấu ba chấm trên bài người khác có **Report post**: chọn lý do, thêm nội dung nếu cần và gửi xác nhận. Lý do **Other** yêu cầu mô tả; toàn bộ lý do gửi đi tối đa 1.000 ký tự. Trong lúc gửi, form và các nút đóng bị khóa; lỗi giữ nguyên nội dung để sửa hoặc gửi lại. Chỉ phản hồi thành công mới hiển thị xác nhận đã gửi. Bài của mình tiếp tục có menu sửa/xóa.
+
+Chỉ bình luận hoặc trả lời do tài khoản hiện tại viết mới có nút **Delete**. Modal cảnh báo khi xóa cả nhánh trả lời; hủy không thay đổi dữ liệu. Xóa thành công loại bỏ đúng nhánh và cập nhật tổng bình luận ở bảng tin/hồ sơ. Gửi thất bại giữ bình luận, modal và bản nháp trả lời. Các thao tác reply/xóa trong cùng cây được khóa khi đang gửi để tránh mất nội dung.
+
+API adapter dùng `POST /reports` với `{ type: 'POST', targetId, reason }` và `DELETE /comments/:id` theo đặc tả; DTO thực tế vẫn cần đối chiếu khi backend sẵn sàng. Mock lấy người thao tác từ phiên đăng nhập, kiểm tra quyền sở hữu và chặn báo cáo trùng. Báo cáo demo lưu riêng ở `circlo_mock_post_reports_v1`, chưa chuyển vào kho dữ liệu quản trị của Hang; khi dùng API thật, backend đảm nhiệm việc lưu báo cáo và đưa vào luồng kiểm duyệt. Bình luận demo và việc xóa vẫn chỉ tồn tại trong phiên trang hiện tại.
+
+## Feed và Connections
+
+Feed tự tải một trang khi cuộn gần cuối, đồng thời có nút **Load more posts** và **Refresh**. Giao diện phân biệt tải lần đầu, tải thêm, danh sách rỗng và hết bài. Lỗi tải thêm giữ nguyên các bài đã tải và thử lại đúng trang lỗi; lỗi làm mới yêu cầu tải lại thành công trước khi tải tiếp. Làm mới không xóa bản nháp đăng bài.
+
+Trang Followers/Following tải từng trang 20 người, hiển thị tổng số từ API và số người đã tải, có chuyển tab, **Load more** và **Refresh list**. Popup trên hồ sơ chỉ truy vấn khi mở, xem trước tối đa 6 người trong vùng cuộn và dẫn tới danh sách đầy đủ qua **View all**. Các trang trùng ID được gộp, giữ nguyên vị trí và cập nhật trường dữ liệu mới.
+
+Trong lúc like/follow hoặc thêm/xóa bài đang gửi, phần tải tiếp liên quan được khóa. Sau khi các thao tác hoàn tất, frontend tải lại những trang đã có để xây lại ranh giới phân trang. Danh sách không chèn người vừa follow vào một vị trí chưa biết; người vừa unfollow chỉ bị bỏ sau khi xác nhận thành công. Cache phân trang vẫn đồng bộ trạng thái follow và số đếm với hồ sơ/tìm kiếm/bảng tin.
+
+API dự kiến: `GET /posts/feed?page=1&limit=3` và `GET /users/:id/followers?page=1&limit=20` hoặc `/following`, trả `{ data: [...], meta: { page, limit, total, hasMore } }`. Adapter Connections vẫn chấp nhận mảng đầy đủ `User[]` từ endpoint cũ và coi là một trang đã kết thúc. Phản hồi sai trang, trang rỗng nhưng còn dữ liệu, hoặc tải thêm toàn ID đã có sẽ báo lỗi để tránh tải lặp; dùng **Refresh**/**Refresh list** để khôi phục. Cần đối chiếu DTO và thứ tự sắp xếp ổn định khi backend sẵn sàng.
+
 ## Kiểm tra
 
 ```powershell
 npm run typecheck
+npm run typecheck:tests
 npm run build
-npm run test:e2e
+npm test
 ```
 
-E2E kiểm tra khôi phục phiên, phân quyền Admin/User, đăng ký và sửa hồ sơ, bài viết, bình luận, follow, thông báo, tin nhắn, menu Admin và bố cục mobile. Trên Windows công cụ dùng Chrome đã cài; máy khác chạy `npx playwright install chromium` trước. Có thể chọn browser bằng biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Server kiểm tra dùng cổng 5175.
+`npm test` chạy lần lượt hai bộ trình duyệt bên dưới. Có thể chạy riêng bằng `npm run test:e2e` hoặc `npm run test:errors`. `typecheck:tests` kiểm tra kiểu của mã test, fixture và cấu hình Playwright, tách khỏi mã ứng dụng.
+
+| Bộ kiểm tra                           | Nội dung                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `integration.spec.ts`                 | Khôi phục phiên, phân quyền Admin/User, đăng ký/hồ sơ, bài viết/bình luận, tìm kiếm/follow, thông báo/tin nhắn, menu Admin và bố cục mobile |
+| `api-errors/auth.spec.ts`             | Đăng nhập thất bại/thử lại, kiểm tra mật khẩu ngắn, giữ form đăng ký khi lỗi, quên mật khẩu không phát sinh lỗi chưa xử lý                  |
+| `api-errors/images.spec.ts`           | Đổi/bỏ/chọn lại ảnh, sai định dạng/rỗng/quá dung lượng/hỏng, avatar và cover độc lập, payload xóa ảnh và bytes ảnh mới                      |
+| `api-errors/user-errors.spec.ts`      | Lỗi đăng/sửa/xóa bài, like, bình luận/trả lời, lưu hồ sơ, lỗi mạng và thử lại Feed/Connections                                              |
+| `api-errors/feed-connections.spec.ts` | Tải thêm tự động/thủ công, giữ bản nháp khi lỗi, phân trang/tổng số/trùng ID, làm mới phục hồi, popup trên mobile                           |
+| `api-errors/social-flows.spec.ts`     | Like/follow cập nhật ngay và đồng bộ cache, thao tác đồng thời, báo cáo bài, quyền và luồng xóa bình luận/nhánh trả lời                     |
+
+Trên Windows công cụ dùng Chrome đã cài; máy khác chạy `npx playwright install chromium` trước. Có thể chọn browser bằng biến `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. E2E dùng mock ở cổng 5175. Bộ `test:errors` dùng cổng 5176, bật API adapter Axios thật và giả lập phản hồi HTTP bằng Playwright; không cần backend chạy. Các test kiểm tra lỗi JavaScript chưa xử lý và yêu cầu HTTP ngoài dự kiến, đồng thời dùng tín hiệu chờ có kiểm soát cho thao tác đang gửi. Kiểm tra tải tự động có cả cuộn trang với observer thật và observer điều khiển riêng để kiểm tra chính xác thao tác đồng thời; các trường hợp tải thủ công tắt observer.
+
+Khi test thất bại, ảnh chụp và trace nằm trong `test-results/e2e` hoặc `test-results/api-errors`; Playwright in đường dẫn và lệnh mở trace trong terminal. Kết quả test không đưa vào Git. Các bộ này chưa xác nhận backend, gửi email thực tế hay upload Cloudinary; cần kiểm tra tích hợp sau khi nhóm chốt API và dịch vụ lưu ảnh.
 
 ## Tích hợp với hang
 

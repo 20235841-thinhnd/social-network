@@ -8,6 +8,8 @@ const executablePath =
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/api-errors/**',
+  outputDir: './test-results/e2e',
   timeout: 25_000,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -28,6 +30,7 @@ export default defineConfig({
       ? 'npm run preview -- --host 127.0.0.1 --port 5175 --strictPort'
       : 'npm run dev -- --host 127.0.0.1 --port 5175 --strictPort',
     url: 'http://127.0.0.1:5175',
+    env: { VITE_USE_MOCK_API: 'true' },
     reuseExistingServer: !process.env.CI,
   },
 });

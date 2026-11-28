@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
+    "test": "npm run test:e2e && npm run test:errors",
     "test:e2e": "playwright test",
+    "test:errors": "playwright test --config playwright.errors.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

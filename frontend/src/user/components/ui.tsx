@@ -55,6 +55,7 @@ export function Button({
     <button
       {...props}
       disabled={props.disabled || loading}
+      aria-busy={loading || undefined}
       className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`}
     >
       {loading && <LoaderCircle className="size-4 animate-spin" />}
@@ -87,22 +88,25 @@ export function Modal({
   onClose,
   title,
   children,
+  busy = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  busy?: boolean;
 }) {
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
-      onMouseDown={onClose}
+      onMouseDown={busy ? undefined : onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-busy={busy || undefined}
         onMouseDown={e => e.stopPropagation()}
         className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
       >
@@ -110,6 +114,7 @@ export function Modal({
           <h2 className="text-lg font-bold text-slate-900">{title}</h2>
           <button
             onClick={onClose}
+            disabled={busy}
             aria-label="Close"
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
           >
@@ -118,6 +123,39 @@ export function Modal({
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+export function ErrorNotice({
+  message,
+  onRetry,
+  retrying = false,
+  className = '',
+}: {
+  message: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+  className?: string;
+}) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className={`rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 ${className}`}
+    >
+      <p>{message}</p>
+      {onRetry && (
+        <Button
+          type="button"
+          variant="ghost"
+          loading={retrying}
+          onClick={onRetry}
+          className="mt-2 min-h-8 px-2 !text-rose-700"
+        >
+          Try again
+        </Button>
+      )}
     </div>
   );
 }

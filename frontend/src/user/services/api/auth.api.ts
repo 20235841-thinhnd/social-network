@@ -7,7 +7,25 @@ import { isAdmin } from '../../../shared/auth/roles';
 
 function saveSession(user: User) {
   // Bridge to Hang's existing admin entrypoint without changing its components.
-  storageService.createSession({ ...user, role: isAdmin(user.role) ? 'Admin' : 'User' });
+  if (isAdmin(user.role)) {
+    storageService.createSession({ ...user, role: 'Admin' });
+    return;
+  }
+
+  // Keep large inline images in the profile store, rather than duplicating them here.
+  const session = { ...user, role: 'User' };
+  if (session.avatar?.startsWith('data:')) delete session.avatar;
+  if (session.cover?.startsWith('data:')) delete session.cover;
+  try {
+    storageService.createSession(session);
+  } catch {
+    // A legacy session bridge must not turn a successful user API call into a failure.
+    try {
+      storageService.clearSession();
+    } catch {
+      /* Storage may be unavailable; the user token and complete profile remain authoritative. */
+    }
+  }
 }
 
 export const authApi = {
