@@ -478,5 +478,135 @@ export const swaggerDocument = {
         responses: { 200: { description: 'Đã phát thông báo thành công' } },
       },
     },
+    '/api/users/{id}/follow': {
+      post: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Toggle theo dõi / hủy theo dõi người dùng',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Thay đổi trạng thái theo dõi thành công' } },
+      },
+    },
+    '/api/users/{id}/followers': {
+      get: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Lấy danh sách người theo dõi người dùng này',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Danh sách người theo dõi' } },
+      },
+    },
+    '/api/users/{id}/following': {
+      get: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Lấy danh sách người mà người dùng này đang theo dõi',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Danh sách đang theo dõi' } },
+      },
+    },
+    '/api/notifications': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Lấy danh sách thông báo của người dùng hiện tại',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Danh sách thông báo' } },
+      },
+    },
+    '/api/notifications/unread-count': {
+      get: {
+        tags: ['Notifications'],
+        summary: 'Lấy số lượng thông báo chưa đọc',
+        security: [{ BearerAuth: [] }],
+        responses: { 200: { description: 'Số lượng thông báo chưa đọc' } },
+      },
+    },
+    '/api/notifications/{id}/read': {
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Đánh dấu một thông báo là đã đọc',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Đã cập nhật trạng thái thông báo' } },
+      },
+    },
+    '/api/notifications/read-all': {
+      patch: {
+        tags: ['Notifications'],
+        summary: 'Đánh dấu tất cả thông báo là đã đọc',
+        security: [{ BearerAuth: [] }],
+        responses: { 200: { description: 'Đã cập nhật toàn bộ thông báo' } },
+      },
+    },
+    '/api/conversations': {
+      get: {
+        tags: ['Direct Messaging'],
+        summary: 'Lấy danh sách các cuộc trò chuyện của người dùng',
+        security: [{ BearerAuth: [] }],
+        responses: { 200: { description: 'Danh sách cuộc trò chuyện' } },
+      },
+      post: {
+        tags: ['Direct Messaging'],
+        summary: 'Tạo hoặc tìm cuộc trò chuyện 1-1',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['recipientId'],
+                properties: { recipientId: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Cuộc trò chuyện' } },
+      },
+    },
+    '/api/conversations/{id}/messages': {
+      get: {
+        tags: ['Direct Messaging'],
+        summary: 'Lấy tin nhắn trong cuộc trò chuyện',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: { 200: { description: 'Danh sách tin nhắn' } },
+      },
+      post: {
+        tags: ['Direct Messaging'],
+        summary: 'Gửi tin nhắn mới vào cuộc trò chuyện',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['content'],
+                properties: {
+                  content: { type: 'string' },
+                  image: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Tin nhắn đã gửi' } },
+      },
+    },
   },
 };
