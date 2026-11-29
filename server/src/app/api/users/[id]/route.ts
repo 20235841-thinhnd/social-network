@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/middlewares/auth';
+import { requireAuth, getAuthUser } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
+import { Follow } from '@/models/Follow';
 import mongoose from 'mongoose';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { errorResponse } = await requireAuth(req);
+  const { user: authUser, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
   const { id } = await params;
@@ -27,7 +28,20 @@ export async function GET(
       return NextResponse.json({ message: 'Không tìm thấy người dùng' }, { status: 404 });
     }
 
-    return NextResponse.json(user.toJSON());
+    const userJson = user.toJSON();
+    let isFollowing = false;
+    if (authUser && authUser._id.toString() !== user._id.toString()) {
+      const followRecord = await Follow.findOne({
+        followerId: authUser._id,
+        followingId: user._id,
+      });
+      isFollowing = Boolean(followRecord);
+    }
+
+    return NextResponse.json({
+      ...userJson,
+      isFollowing,
+    });
   } catch (error: any) {
     return NextResponse.json(
       { message: error.message || 'Lỗi khi lấy thông tin người dùng' },
