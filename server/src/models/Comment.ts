@@ -11,6 +11,9 @@ export interface IComment {
   content: string;
   likesCount: number;
   status: (typeof contentStatuses)[number];
+  moderationReason?: string;
+  moderatedBy?: Types.ObjectId;
+  moderatedAt?: Date;
   createdAt: Date;
 }
 
@@ -21,7 +24,11 @@ const schema = new Schema<IComment>({
   content: { type: String, trim: true, required: true, maxlength: commentContentLimit },
   likesCount: { type: Number, default: 0, min: 0 },
   status: { type: String, enum: contentStatuses, default: 'PUBLISHED', required: true },
-}, { timestamps: true, collection: 'comments' });
+  // Kiểm duyệt của Admin (ẩn/khôi phục bình luận).
+  moderationReason: { type: String, default: '' },
+  moderatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  moderatedAt: Date,
+},{ timestamps: true, collection: 'comments' });
 
 schema.index({ postId: 1, parentId: 1, createdAt: 1, _id: 1 });
 schema.index({ postId: 1, createdAt: 1, _id: 1 });

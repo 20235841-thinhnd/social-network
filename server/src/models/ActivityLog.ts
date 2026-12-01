@@ -1,11 +1,15 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
+export const activityTargetTypes = ['USER', 'POST', 'COMMENT', 'REPORT', 'SYSTEM'] as const;
+export type ActivityTargetType = (typeof activityTargetTypes)[number];
+
 export interface IActivityLog extends Document {
   id: string;
   adminId: mongoose.Types.ObjectId;
   adminName: string;
   action: string;
   target: string;
+  targetType: ActivityTargetType;
   detail: string;
   createdAt: Date;
 }
@@ -16,6 +20,7 @@ const ActivityLogSchema = new Schema<IActivityLog>(
     adminName: { type: String, required: true },
     action: { type: String, required: true },
     target: { type: String, required: true },
+    targetType: { type: String, enum: activityTargetTypes, default: 'SYSTEM' },
     detail: { type: String, default: '' },
   },
   {
