@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://lhvinh2003_db_user:MbPF1gr6u4kh1KGK@cluster0.oc0mc9j.mongodb.net/circlo_db?retryWrites=true&w=majority';
+const MONGODB_URI = process.env.MONGODB_URI;
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -19,6 +19,7 @@ if (!global.mongooseCache) {
 }
 
 export async function connectDB(): Promise<typeof mongoose> {
+  if (!MONGODB_URI) throw new Error('MONGODB_URI chưa được cấu hình');
   if (cached.conn) {
     return cached.conn;
   }
@@ -30,7 +31,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(m => {
-      console.log('✅ Connected to MongoDB Atlas (circlo_db)');
+      console.log('✅ Connected to MongoDB (circlo_db)');
       return m;
     });
   }
@@ -39,7 +40,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     cached.conn = await cached.promise;
   } catch (e) {
     cached.promise = null;
-    console.error('❌ MongoDB Connection Error:', e);
+    console.error('❌ MongoDB Connection Error:', e instanceof Error ? e.name : 'Unknown error');
     throw e;
   }
 

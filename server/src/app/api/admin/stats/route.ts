@@ -3,6 +3,9 @@ import { requireAdmin } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { Report } from '@/models/Report';
+import { Post } from '@/models/Post';
+import { Comment } from '@/models/Comment';
+import { PostLike } from '@/models/ContentLike';
 
 export async function GET(req: NextRequest) {
   const { errorResponse } = await requireAdmin(req);
@@ -11,18 +14,20 @@ export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
-    const [usersCount, lockedUsersCount, pendingReportsCount] = await Promise.all([
+    const [usersCount, lockedUsersCount, pendingReportsCount, postsCount, commentsCount, likesCount] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ status: 'LOCKED' }),
       Report.countDocuments({ status: 'PENDING' }),
+      Post.countDocuments(),
+      Comment.countDocuments(),
+      PostLike.countDocuments(),
     ]);
 
-    // Approximate mock stats for posts/comments/likes until BE 2 connects
     const stats = {
       usersCount,
-      postsCount: 128,
-      commentsCount: 642,
-      likesCount: 2400,
+      postsCount,
+      commentsCount,
+      likesCount,
       pendingReportsCount,
       lockedUsersCount,
       growth: [

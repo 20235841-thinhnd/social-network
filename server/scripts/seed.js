@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://lhvinh2003_db_user:MbPF1gr6u4kh1KGK@cluster0.oc0mc9j.mongodb.net/circlo_db?retryWrites=true&w=majority';
+const MONGODB_URI = process.env.MONGODB_URI;
 
 const UserSchema = new mongoose.Schema(
   {
@@ -45,7 +45,8 @@ const ActivityLogSchema = new mongoose.Schema(
 );
 
 async function seed() {
-  console.log('🔄 Connecting to MongoDB Atlas:', MONGODB_URI.replace(/:([^:@]{3})[^:@]*@/, ':***@'));
+  if (!MONGODB_URI) throw new Error('MONGODB_URI chưa được cấu hình');
+  console.log('🔄 Connecting to MongoDB');
   await mongoose.connect(MONGODB_URI, { dbName: 'circlo_db' });
   console.log('✅ Connected to MongoDB Atlas');
 

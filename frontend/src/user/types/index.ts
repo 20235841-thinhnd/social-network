@@ -13,10 +13,12 @@ export interface User {
   isFollowing: boolean;
 }
 
+export type PostAuthor = Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
+
 export interface Comment {
   id: string;
   postId: string;
-  author: User;
+  author: PostAuthor;
   content: string;
   createdAt: string;
   replies: Comment[];
@@ -24,9 +26,10 @@ export interface Comment {
 
 export interface Post {
   id: string;
-  author: User;
+  author: PostAuthor;
   content: string;
   image?: string;
+  video?: string;
   createdAt: string;
   likesCount: number;
   commentsCount: number;
@@ -105,6 +108,7 @@ export interface UpdateProfileInput {
 export interface CreatePostInput {
   content: string;
   image?: string;
+  mediaId?: string;
 }
 
 export interface ReportPostInput {

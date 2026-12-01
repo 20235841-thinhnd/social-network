@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { connectDB } from '../config/db';
 import { User, IUser } from '../models/User';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'circlo_jwt_super_secret_key_2026_module1_dev';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 export interface TokenPayload {
   id: string;
@@ -13,6 +13,7 @@ export interface TokenPayload {
 }
 
 export function generateToken(user: IUser): string {
+  if (!JWT_SECRET) throw new Error('JWT_SECRET chưa được cấu hình');
   const payload: TokenPayload = {
     id: user.id || (user._id ? user._id.toString() : ''),
     email: user.email,
@@ -23,6 +24,7 @@ export function generateToken(user: IUser): string {
 }
 
 export async function getAuthUser(req: NextRequest): Promise<IUser | null> {
+  if (!JWT_SECRET) return null;
   const authHeader = req.headers.get('authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
