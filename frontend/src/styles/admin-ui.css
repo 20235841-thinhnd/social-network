@@ -1,0 +1,450 @@
+/* Thành phần giao diện Admin dùng chung: nút thao tác có chữ, cắt nội dung dài, cửa sổ chi tiết. */
+
+/* ---------- Nút thao tác ---------- */
+.adm-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  width: max-content;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid #e6eaf0;
+  border-radius: 11px;
+  background: #f8fafc;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
+}
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid #e3e7ee;
+  border-radius: 8px;
+  color: #4a5468;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+.adm-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+.adm-btn:hover:not(:disabled) {
+  border-color: #c9d1de;
+  background: #f5f7fa;
+  box-shadow: 0 3px 9px rgb(30 41 59 / 8%);
+  transform: translateY(-1px);
+}
+.adm-btn:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(0);
+}
+.adm-btn:focus-visible {
+  outline: 3px solid rgb(99 102 241 / 22%);
+  outline-offset: 2px;
+}
+.adm-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.adm-btn--primary {
+  border-color: #cfdaf5;
+  color: #3d5fb8;
+  background: #eef3ff;
+}
+.adm-btn--primary:hover:not(:disabled) {
+  border-color: #b5c6ee;
+  background: #e2eafe;
+}
+.adm-btn--success {
+  border-color: #c5e8d8;
+  color: #1f7656;
+  background: #ecf8f2;
+}
+.adm-btn--success:hover:not(:disabled) {
+  border-color: #a9dcc5;
+  background: #ddf3e8;
+}
+.adm-btn--warning {
+  border-color: #f1ddb5;
+  color: #9a6514;
+  background: #fff7e8;
+}
+.adm-btn--warning:hover:not(:disabled) {
+  border-color: #e8c98c;
+  background: #fff0d4;
+}
+.adm-btn--danger {
+  border-color: #f2ccd2;
+  color: #bf3b50;
+  background: #fff1f3;
+}
+.adm-btn--danger:hover:not(:disabled) {
+  border-color: #eab0ba;
+  background: #ffe3e8;
+}
+.adm-muted {
+  color: #9aa3b3;
+  font-size: 11px;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+/* Trong bảng chỉ giữ icon để cột thao tác nhẹ và không bị dồn nút.
+   Tên hành động vẫn có trong tooltip và aria-label; modal vẫn hiện đầy đủ chữ. */
+.adm-row-actions .adm-btn {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.adm-row-actions .adm-btn span {
+  display: none;
+}
+.adm-row-actions .adm-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.adm-row-actions .adm-btn:hover:not(:disabled) {
+  box-shadow: 0 2px 7px rgb(15 23 42 / 10%);
+}
+.adm-row-actions .adm-btn--success {
+  background: #e7f6ef;
+}
+.adm-row-actions .adm-btn--warning {
+  background: #fff4dd;
+}
+.adm-row-actions .adm-btn--danger {
+  background: #ffedf0;
+}
+.adm-row-actions:has(> .adm-muted:only-child) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---------- Cắt nội dung dài ---------- */
+.adm-ellipsis {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.adm-clamp-2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+.adm-table table {
+  table-layout: fixed;
+}
+.adm-table td {
+  vertical-align: middle;
+}
+.adm-table td > * {
+  min-width: 0;
+}
+.adm-table-heading {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 820px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #e9edf3;
+  background: #fff;
+}
+.adm-table-heading h2 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 14px;
+}
+.adm-table-heading p {
+  margin: 4px 0 0;
+  color: #8a94a6;
+  font-size: 11px;
+}
+.adm-table-heading > span {
+  color: #98a1b2;
+  font-size: 11px;
+}
+.adm-table tbody tr {
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.adm-table tbody tr:hover {
+  background: #f8faff;
+  box-shadow: inset 3px 0 #7c6cf2;
+}
+.adm-nowrap {
+  white-space: nowrap;
+}
+.adm-cell-title {
+  color: #2f3747;
+  font-weight: 600;
+}
+.adm-cell-sub {
+  margin-top: 3px;
+  color: #8d96a9;
+  font-size: 10px;
+}
+.adm-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.adm-target em {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #4f5d78;
+  background: #f0f3f8;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* Báo cáo: cho phép cột nội dung co lại để cắt "…" */
+.report-list > article {
+  grid-template-columns: 140px minmax(0, 1fr) 110px 100px 190px;
+}
+.report-main {
+  min-width: 0;
+  gap: 4px;
+}
+.report-main > * {
+  min-width: 0;
+}
+.report-main .adm-ellipsis {
+  max-width: 100%;
+}
+.report-main q {
+  color: #4a5468;
+  font-size: 10px;
+}
+
+/* ---------- Cửa sổ chi tiết ---------- */
+.adm-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 0;
+}
+.adm-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e7eaf0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.adm-detail-avatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #6a43d4;
+  background: #ece6ff;
+  font-weight: 700;
+}
+.adm-detail-avatar svg {
+  width: 19px;
+}
+.adm-detail-head > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.adm-detail-head h4 {
+  margin: 0;
+  overflow: hidden;
+  color: #1f2635;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.adm-detail-head p {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: #7e8799;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.adm-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.adm-detail-body {
+  padding: 12px 14px;
+  border-left: 3px solid #c9d4f2;
+  border-radius: 8px;
+  background: #fafbfd;
+}
+.adm-detail-body small {
+  display: block;
+  margin-bottom: 5px;
+  color: #8a93a5;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.adm-detail-body p {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  color: #2f3747;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.adm-detail-image {
+  max-height: 240px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.adm-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 22px;
+  margin: 0;
+}
+.adm-detail-grid > div {
+  padding: 9px 0;
+  border-bottom: 1px solid #edf0f4;
+}
+.adm-detail-grid dt {
+  margin-bottom: 3px;
+  color: #8a93a5;
+  font-size: 10px;
+}
+.adm-detail-grid dd {
+  margin: 0;
+  color: #2f3747;
+  font-size: 12px;
+  font-weight: 600;
+  word-break: break-word;
+}
+.adm-detail-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -22px;
+  padding: 14px 22px;
+  border-top: 1px solid #edf0f4;
+  background: #fff;
+}
+.adm-detail-actions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.adm-detail-actions .adm-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .adm-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .adm-detail-head {
+    flex-wrap: wrap;
+  }
+}
+
+/* Nhật ký: bỏ chấm xanh mặc định ở cột đối tượng (đã có nhãn loại đối tượng) */
+.adm-table .log-row td:nth-child(4):before {
+  display: none;
+}
+.adm-table .log-row td:nth-child(4) {
+  font-weight: 600;
+}
+.admin-resolve .adm-detail-actions {
+  margin-top: 6px;
+}
+
+.report-list > article > .badge {
+  justify-self: start;
+}
+.report-list .adm-row-actions {
+  min-width: 0;
+}
+.report-list .adm-row-actions .adm-muted {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  .report-list > article {
+    grid-template-columns: 120px minmax(0, 1fr) 170px;
+  }
+}
+@media (max-width: 600px) {
+  .report-list > article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .report-list .adm-row-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Các nút chính ở những trang admin ngoài bảng dùng cùng nhịp kích thước. */
+.page .primary,
+.page .settings-save,
+.page .export-pdf,
+.page .export-excel,
+.page .dashboard-actions > button {
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Điện thoại: ô tìm kiếm chiếm cả dòng, bộ lọc xuống dòng dưới */
+@media (max-width: 600px) {
+  .toolbar.report-toolbar {
+    flex-wrap: wrap;
+  }
+  .toolbar.report-toolbar > div {
+    flex: 1 1 100%;
+  }
+  .toolbar.report-toolbar > select {
+    flex: 1 1 0;
+  }
+}
