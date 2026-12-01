@@ -14,13 +14,21 @@ import {
 } from 'lucide-react';
 import { adminMenu } from '../config/adminMenu';
 import CircloLogo from '../../shared/components/CircloLogo';
-export default function AdminLayout({ page, setPage, data, setData, onLogout, children }) {
+import { useAuth } from '../../user/hooks/useAuth';
+import { initials } from '../services/mappers';
+import { useAdminReports } from '../services/useAdminData';
+export default function AdminLayout({ page, setPage, onLogout, children }) {
   const [sidebar, setSidebar] = useState(false),
     [popup, setPopup] = useState(false),
     [chatOpen, setChatOpen] = useState(false),
     [message, setMessage] = useState(''),
     [adminPopup, setAdminPopup] = useState(false);
-  const unread = data.notifications.filter(x => !x.read).length;
+  const { user } = useAuth();
+  const adminName = user?.name || 'Quản trị viên';
+  const adminInitials = initials(adminName);
+  // Chuông thông báo của admin = các báo cáo vi phạm đang chờ xử lý.
+  const pendingReports = (useAdminReports().data ?? []).filter(x => x.statusCode === 'PENDING');
+  const unread = pendingReports.length;
   return (
     <div className="shell">
       <aside className={sidebar ? 'open' : ''}>
@@ -43,7 +51,7 @@ export default function AdminLayout({ page, setPage, data, setData, onLogout, ch
             >
               <Icon />
               {label}
-              {key === 'reports' && <span>3</span>}
+              {key === 'reports' && unread > 0 && <span>{unread}</span>}
             </button>
           ))}
         </nav>
@@ -85,9 +93,9 @@ export default function AdminLayout({ page, setPage, data, setData, onLogout, ch
               }}
               title="Mở menu tài khoản"
             >
-              <i>MC</i>
+              <i>{adminInitials}</i>
               <p>
-                <b>Maya Chen</b>
+                <b>{adminName}</b>
                 <small>Quản trị viên</small>
               </p>
               <ChevronDown />
@@ -95,10 +103,10 @@ export default function AdminLayout({ page, setPage, data, setData, onLogout, ch
             {adminPopup && (
               <div className="admin-popup">
                 <div className="admin-popup-head">
-                  <i>MC</i>
+                  <i>{adminInitials}</i>
                   <span>
-                    <b>Maya Chen</b>
-                    <small>admin@circlo.vn</small>
+                    <b>{adminName}</b>
+                    <small>{user?.email}</small>
                   </span>
                 </div>
                 <button
@@ -138,38 +146,28 @@ export default function AdminLayout({ page, setPage, data, setData, onLogout, ch
           {popup && (
             <div className="pop">
               <header>
-                <b>Thông báo</b>
-                <button
-                  onClick={() =>
-                    setData(current => ({
-                      ...current,
-                      notifications: current.notifications.map(x => ({
-                        ...x,
-                        read: true,
-                      })),
-                    }))
-                  }
-                >
-                  Đọc tất cả
-                </button>
+                <b>Báo cáo chờ xử lý</b>
               </header>
-              {data.notifications.slice(0, 3).map(item => (
-                <div className={!item.read ? 'new' : ''} key={item.id}>
+              {pendingReports.slice(0, 3).map(item => (
+                <div className="new" key={item.id}>
                   <i></i>
                   <p>
-                    <b>{item.title}</b>
-                    <span>{item.content}</span>
-                    <small>{item.time}</small>
+                    <b>
+                      {item.type}: {item.reason}
+                    </b>
+                    <span>Bởi {item.reporter}</span>
+                    <small>{item.date}</small>
                   </p>
                 </div>
               ))}
+              {!pendingReports.length && <p className="empty">Không có báo cáo nào đang chờ.</p>}
               <button
                 onClick={() => {
-                  setPage('notifications');
+                  setPage('reports');
                   setPopup(false);
                 }}
               >
-                Xem tất cả thông báo
+                Xem tất cả báo cáo
               </button>
             </div>
           )}
@@ -198,7 +196,8 @@ export default function AdminLayout({ page, setPage, data, setData, onLogout, ch
             <div className="chat-body">
               <div className="chat-time">Hôm nay</div>
               <div className="bot-message">
-                Xin chào Maya 👋 Mình có thể giúp bạn tìm chức năng hoặc xử lý tác vụ quản trị.
+                Xin chào {adminName} 👋 Mình có thể giúp bạn tìm chức năng hoặc xử lý tác vụ quản
+                trị.
               </div>
               <div className="quick-replies">
                 <button

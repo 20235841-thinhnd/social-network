@@ -1,4 +1,5 @@
-import ManagementPage from '../core/ManagementPage';
+import ContentModerationPage from '../core/ContentModerationPage';
+
 export default function PostManagementPage(props) {
-  return <ManagementPage type="posts" {...props} />;
+  return <ContentModerationPage type="posts" {...props} />;
 }
