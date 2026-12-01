@@ -45,7 +45,7 @@ export default function SwaggerDocsPage() {
         <div style={{ padding: '24px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h1 style={{ fontSize: '24px', fontWeight: 'bold', color: '#1e293b', margin: 0 }}>Circlo Social Network - API Docs</h1>
-            <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: '14px' }}>Tài liệu đặc tả Swagger/OpenAPI cho Module 1 (Auth, User Management & Admin Portal)</p>
+            <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: '14px' }}>Swagger/OpenAPI cho Module 1 (Auth, Users, Admin) và Module 2 (Posts, Feed, Comments, Media)</p>
           </div>
           <a
             href="/api/doc"

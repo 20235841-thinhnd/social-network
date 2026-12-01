@@ -1,15 +1,21 @@
+import { contentPaths, contentSchemas } from './swaggerContent';
+
 export const swaggerDocument = {
   openapi: '3.0.0',
   info: {
-    title: 'Circlo Social Network - API Documentation (Module 1: Core, Auth & Admin)',
+    title: 'Circlo Social Network - API Documentation (Modules 1 & 2)',
     version: '1.0.0',
-    description: 'RESTful API & Swagger Documentation for Circlo Social Media - Module 1 (Auth, Users, Admin Portal) built with Next.js & MongoDB Atlas.',
+    description: 'API for authentication, users, admin, posts, feed, interactions and media.',
     contact: {
       name: 'Circlo Development Team (Backend Dev 1)',
       email: 'lhvinh2003@circlo.vn',
     },
   },
   servers: [
+    {
+      url: '/',
+      description: 'Current server',
+    },
     {
       url: 'http://localhost:5000',
       description: 'Local Development Server',
@@ -25,6 +31,7 @@ export const swaggerDocument = {
       },
     },
     schemas: {
+      ...contentSchemas,
       User: {
         type: 'object',
         properties: {
@@ -87,6 +94,7 @@ export const swaggerDocument = {
     },
   ],
   paths: {
+    ...contentPaths,
     '/api/auth/register': {
       post: {
         tags: ['Authentication'],

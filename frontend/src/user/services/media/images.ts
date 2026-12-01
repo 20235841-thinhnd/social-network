@@ -1,4 +1,6 @@
 import { IMAGE_FORMATS, IMAGE_POLICY } from '../../constants/images';
+import { API_CONFIG } from '../../constants/config';
+import { uploadMedia, type UploadPurpose } from '../api/media.api';
 
 export type ImageSelection =
   | { kind: 'empty' }
@@ -119,14 +121,13 @@ export async function selectImageFile(file: File, signal?: AbortSignal): Promise
   return { kind: 'local', file, previewUrl };
 }
 
-// Compatibility adapter for the existing mock/JSON API. Once the backend upload
-// contract is agreed, replace the local-file branch with file upload and return
-// the stored URL. The UI never submits a preview URL as an uploaded image.
-export async function prepareImageValue(selection: ImageSelection): Promise<string | undefined> {
+export async function prepareImageValue(
+  selection: ImageSelection, purpose: Exclude<UploadPurpose, 'POST'>
+): Promise<string | undefined> {
   switch (selection.kind) {
     case 'local':
       validateImageFile(selection.file);
-      return readImageData(selection.file);
+      return API_CONFIG.useMock ? readImageData(selection.file) : (await uploadMedia(selection.file, purpose)).secure_url;
     case 'saved':
       return selection.url;
     case 'removed':
@@ -135,4 +136,13 @@ export async function prepareImageValue(selection: ImageSelection): Promise<stri
     case 'empty':
       return undefined;
   }
+}
+
+export async function preparePostImage(selection: ImageSelection): Promise<{ image?: string; mediaId?: string }> {
+  if (selection.kind !== 'local') return {};
+  validateImageFile(selection.file);
+  if (API_CONFIG.useMock) return { image: await readImageData(selection.file) };
+  const { mediaId } = await uploadMedia(selection.file, 'POST');
+  if (!mediaId) throw new ImageSelectionError('Could not attach the uploaded image. Please try again.');
+  return { mediaId };
 }

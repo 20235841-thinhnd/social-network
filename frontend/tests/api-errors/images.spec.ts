@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { UpdateProfileInput } from '../../src/user/types';
-import { expect, test } from './fixtures';
+import { expect, test, uploadUrl } from './fixtures';
 
 async function pngUpload(page: Page, name: string, color: string) {
   // Browser-generated pixels provide a PNG that the current browser can decode.
@@ -24,7 +24,23 @@ test('composer replaces, removes, and reselects the same image before sending it
   page,
   api,
 }) => {
-  const payloads: { content: string; image?: string }[] = [];
+  const payloads: { content: string; mediaId?: string }[] = [];
+  const uploads: Buffer[] = [];
+  api.handlers.set('POST /media/upload', async route => {
+    const request = route.request();
+    const body = new Response(new Uint8Array(request.postDataBuffer()!), {
+      headers: { 'content-type': request.headers()['content-type'] },
+    });
+    const form = await body.formData();
+    expect(form.get('purpose')).toBe('POST');
+    const file = form.get('file') as File;
+    expect(file.name).toBe('replacement.png');
+    expect(file.type).toBe('image/png');
+    uploads.push(Buffer.from(await file.arrayBuffer()));
+    await route.fulfill({ status: 201, json: {
+      mediaId: 'uploaded-replacement', secure_url: uploadUrl('POST'), resourceType: 'image',
+    } });
+  });
   api.handlers.set('POST /posts', async route => {
     const input = route.request().postDataJSON() as (typeof payloads)[number];
     payloads.push(input);
@@ -64,9 +80,9 @@ test('composer replaces, removes, and reselects the same image before sending it
   await expect.poll(() => payloads.length).toBe(1);
   expect(payloads[0]).toEqual({
     content: 'Keep my words while I choose an image',
-    image: dataUrl(replacement),
+    mediaId: 'uploaded-replacement',
   });
-  expect(payloads[0].image).not.toMatch(/^blob:/);
+  expect(uploads).toEqual([replacement.buffer]);
   await expect(draft).toHaveValue('');
   await expect(preview).toHaveCount(0);
 });
@@ -249,7 +265,7 @@ for (const removedField of ['avatar', 'cover'] as const) {
     await page.getByRole('button', { name: 'Save profile', exact: true }).click();
     await expect.poll(() => payloads.length).toBe(1);
     expect(payloads[0][removedField]).toBe('');
-    expect(payloads[0][changedField]).toBe(dataUrl(selected));
+    expect(payloads[0][changedField]).toBe(uploadUrl(changedField));
     expect(
       Object.values(payloads[0]).some(
         value => typeof value === 'string' && value.startsWith('blob:')

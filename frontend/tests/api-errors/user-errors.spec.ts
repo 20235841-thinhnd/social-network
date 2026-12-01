@@ -5,7 +5,7 @@ test('failed post retains draft and image, locks pending edits, and retries once
   api,
 }) => {
   const pending = deferred();
-  const payloads: { content: string; image?: string }[] = [];
+  const payloads: { content: string; mediaId?: string }[] = [];
   api.handlers.set('POST /posts', async route => {
     const input = route.request().postDataJSON();
     payloads.push(input);
@@ -48,7 +48,7 @@ test('failed post retains draft and image, locks pending edits, and retries once
   ).toBeVisible();
   expect(payloads).toHaveLength(2);
   expect(payloads[1]).toEqual(payloads[0]);
-  expect(payloads[0].image).toMatch(/^data:image\/png;base64,/);
+  expect(payloads[0].mediaId).toBe('uploaded-media');
 });
 
 test('like server failure shows a friendly message without changing liked state or counts', async ({

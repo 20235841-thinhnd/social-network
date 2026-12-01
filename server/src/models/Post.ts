@@ -1,0 +1,41 @@
+import mongoose, { Schema, Types } from 'mongoose';
+
+export const postPrivacies = ['PUBLIC', 'FRIENDS', 'PRIVATE'] as const;
+export type PostPrivacy = (typeof postPrivacies)[number];
+export const contentStatuses = ['PUBLISHED', 'REPORTED', 'HIDDEN'] as const;
+export const visibleStatuses = ['PUBLISHED', 'REPORTED'];
+export const postContentLimit = 5000;
+
+export interface IPost {
+  authorId: Types.ObjectId;
+  content: string;
+  image?: string;
+  video?: string;
+  mediaId?: Types.ObjectId;
+  privacy: PostPrivacy;
+  status: (typeof contentStatuses)[number];
+  likesCount: number;
+  commentsCount: number;
+  reportsCount: number;
+  interactionVersion: number;
+  createdAt: Date;
+}
+
+const schema = new Schema<IPost>({
+  authorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  content: { type: String, trim: true, default: '', maxlength: postContentLimit },
+  image: String,
+  video: String,
+  mediaId: { type: Schema.Types.ObjectId, ref: 'MediaAsset' },
+  privacy: { type: String, enum: postPrivacies, default: 'PUBLIC', required: true },
+  status: { type: String, enum: contentStatuses, default: 'PUBLISHED', required: true },
+  likesCount: { type: Number, default: 0, min: 0 },
+  commentsCount: { type: Number, default: 0, min: 0 },
+  reportsCount: { type: Number, default: 0, min: 0 },
+  interactionVersion: { type: Number, default: 0 },
+}, { timestamps: true, collection: 'posts' });
+
+schema.index({ authorId: 1, createdAt: -1, _id: -1 });
+schema.index({ status: 1, createdAt: -1, _id: -1 });
+
+export const Post: mongoose.Model<IPost> = mongoose.models.Post || mongoose.model('Post', schema);

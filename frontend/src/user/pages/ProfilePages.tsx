@@ -263,8 +263,8 @@ export function EditProfilePage() {
     let updatedId = '';
     const saved = await saveAction.run(async () => {
       const [avatarValue, coverValue] = await Promise.all([
-        prepareImageValue(avatar.selection),
-        prepareImageValue(cover.selection),
+        prepareImageValue(avatar.selection, 'AVATAR'),
+        prepareImageValue(cover.selection, 'COVER'),
       ]);
       const updated = await mutation.mutateAsync({
         ...form,

@@ -49,13 +49,15 @@ server/
 ### 1️⃣ Cài đặt thư viện
 ```bash
 cd server
-npm install
+npm ci --legacy-peer-deps
 ```
 
-### 2️⃣ Khởi tạo dữ liệu mẫu (Seed Data)
+### 2️⃣ Cấu hình và tạo dữ liệu mẫu
+
+Tạo `server/.env.local` từ `.env.example` và điền `MONGODB_URI` và `JWT_SECRET`. BE 2 dùng transaction để giữ bộ đếm và dữ liệu tương tác nhất quán, vì vậy MongoDB cần chạy ở chế độ replica set hoặc qua Atlas.
 Tạo sẵn tài khoản Admin (`admin@circlo.vn` / `admin123`) và User (`user@circlo.vn` / `user123`):
 ```bash
-npm run seed
+node --env-file=.env.local scripts/seed.js
 ```
 
 ### 3️⃣ Khởi chạy Server
@@ -102,3 +104,21 @@ npm run dev
 * `PATCH /api/admin/reports/:id` - Duyệt / Xử lý báo cáo vi phạm
 * `GET   /api/admin/logs` - Xem lịch sử nhật ký kiểm duyệt (Activity Logs)
 * `POST  /api/admin/notifications/broadcast` - Phát thông báo hệ thống toàn sàn
+
+## BE 2 — Bài viết, tương tác và media
+
+Swagger chung tại `/docs` trình bày JWT Bearer, request body và response của các API sau. Đăng nhập qua `/api/auth/login`, sau đó dùng nút **Authorize** với giá trị `token` trong phản hồi.
+
+| Nhóm | API |
+| --- | --- |
+| Posts | `POST /api/posts`, `GET/PATCH/DELETE /api/posts/{id}` |
+| Feed và hồ sơ | `GET /api/posts/feed?page=1&limit=3`, `GET /api/users/{id}/posts` |
+| Likes | `POST /api/posts/{id}/like`, `POST /api/comments/{id}/like` |
+| Comments | `GET/POST /api/posts/{id}/comments`, `PATCH/DELETE /api/comments/{id}` |
+| Media | `POST /api/media/upload` |
+
+Feed gồm bài của chính mình và bài xem được từ những người đang theo dõi. `FRIENDS` nghĩa là theo dõi lẫn nhau, `PRIVATE` chỉ tác giả xem được, và `HIDDEN` được loại khỏi API người dùng. Tích hợp BE 3 đọc `follows` với `followerId` và `followingId` dạng ObjectId. Các sự kiện `POST_LIKE`, `POST_COMMENT` và `COMMENT_REPLY` được ghi vào `notifications` với `recipientId`, `actorId`, `type`, `title`, `content`, `targetUrl`, `read` và `createdAt` trong cùng transaction.
+
+Điền ba biến `CLOUDINARY_*` trong `.env.local` để bật upload. Gửi multipart với `file` và `purpose`. Dùng `mediaId` trong `POST /api/posts` khi `purpose=POST`, hoặc dùng `secure_url` trong `PATCH /api/users/me` ở trường `avatar` hay `cover`. Ảnh JPEG, PNG, WebP, GIF có giới hạn 5 MiB. Video MP4 và WebM có giới hạn 25 MiB và dành cho bài viết. URL có chữ ký của media bài viết có hiệu lực 5 phút. Nền tảng triển khai cần cho phép request multipart cỡ tương ứng.
+
+Để FE gọi backend, đặt `VITE_USE_MOCK_API=false` và `VITE_API_BASE_URL=http://localhost:5000/api` trong `frontend/.env.local`. Các màn hình phụ thuộc API follow, chat, notifications hoặc báo cáo cần backend tương ứng để chạy đầy đủ.

@@ -58,8 +58,9 @@ const social = createSocialState({
   getUserIds: () => [...users.map(user => user.id), adminAccount.id],
   getPosts: () => posts,
 });
-const projectUser = (user: User, viewerId: string): User => ({
-  ...(findUser(user.id) ?? user),
+const projectUser = <T extends Pick<User, 'id'>>(user: T, viewerId: string): T => ({
+  ...user,
+  ...findUser(user.id),
   ...social.userState(user.id, viewerId),
 });
 const projectComment = (comment: Comment, viewerId: string): Comment => ({
