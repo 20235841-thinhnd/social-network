@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { generateToken } from '@/middlewares/auth';
+import { isMaintenanceMode, MAINTENANCE_MESSAGE } from '@/models/AdminSetting';
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,6 +47,14 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+
+    if (user.role !== 'ADMIN' && (await isMaintenanceMode())) {
+      return NextResponse.json({ message: MAINTENANCE_MESSAGE, maintenance: true }, { status: 503 });
+    }
+
+    // Phục vụ Admin: ghi nhận lần đăng nhập gần nhất.
+    user.lastLoginAt = new Date();
+    await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: user.lastLoginAt } }, { timestamps: false });
 
     const token = generateToken(user);
 

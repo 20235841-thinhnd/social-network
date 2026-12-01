@@ -25,10 +25,24 @@ export async function PATCH(
       );
     }
 
+    if (id === adminUser!.id) {
+      return NextResponse.json(
+        { message: 'Bạn không thể tự thay đổi quyền của chính mình' },
+        { status: 400 }
+      );
+    }
+
     await connectDB();
     const targetUser = await User.findById(id);
     if (!targetUser) {
       return NextResponse.json({ message: 'Người dùng không tồn tại' }, { status: 404 });
+    }
+
+    if (normalizedRole === 'ADMIN' && targetUser.status === 'LOCKED') {
+      return NextResponse.json(
+        { message: 'Không thể cấp quyền Admin cho tài khoản đang bị khóa. Hãy mở khóa trước.' },
+        { status: 400 }
+      );
     }
 
     const oldRole = targetUser.role;
@@ -40,6 +54,7 @@ export async function PATCH(
       adminName: adminUser!.name,
       action: 'Phân quyền tài khoản',
       target: targetUser.id,
+      targetType: 'USER',
       detail: `Thay đổi quyền [${targetUser.username}] từ ${oldRole} sang ${normalizedRole}`,
     });
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
+import { searchRegex } from '@/services/adminService';
 
 export async function GET(req: NextRequest) {
   const { errorResponse } = await requireAdmin(req);
@@ -18,8 +19,8 @@ export async function GET(req: NextRequest) {
     await connectDB();
     const filter: any = {};
 
-    if (q.trim()) {
-      const regex = new RegExp(q.trim(), 'i');
+    const regex = searchRegex(q);
+    if (regex) {
       filter.$or = [{ name: regex }, { username: regex }, { email: regex }];
     }
 
