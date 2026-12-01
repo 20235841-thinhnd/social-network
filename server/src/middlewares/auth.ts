@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { connectDB } from '../config/db';
 import { User, IUser } from '../models/User';
+import { isMaintenanceMode, MAINTENANCE_MESSAGE } from '../models/AdminSetting';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -54,6 +55,10 @@ export async function requireAuth(req: NextRequest): Promise<{ user?: IUser; err
         { status: 401 }
       ),
     };
+  }
+  // Chế độ bảo trì: chỉ Admin được dùng hệ thống.
+  if (user.role !== 'ADMIN' && (await isMaintenanceMode())) {
+    return { errorResponse: NextResponse.json({ message: MAINTENANCE_MESSAGE, maintenance: true }, { status: 503 }) };
   }
   return { user };
 }

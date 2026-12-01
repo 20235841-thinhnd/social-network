@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { generateToken } from '@/middlewares/auth';
+import { isMaintenanceMode, MAINTENANCE_MESSAGE } from '@/models/AdminSetting';
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,6 +24,9 @@ export async function POST(req: NextRequest) {
     }
 
     await connectDB();
+    if (await isMaintenanceMode()) {
+      return NextResponse.json({ message: MAINTENANCE_MESSAGE, maintenance: true }, { status: 503 });
+    }
 
     const existingEmail = await User.findOne({ email: email.toLowerCase() });
     if (existingEmail) {
