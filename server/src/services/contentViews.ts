@@ -5,6 +5,7 @@ import { MediaAsset } from '@/models/MediaAsset';
 import { IPost, visibleStatuses } from '@/models/Post';
 import { User } from '@/models/User';
 import { postMediaUrl } from './contentMedia';
+import { lockedAuthorIds } from './contentVisibility';
 
 export type PostRecord = IPost & { _id: Types.ObjectId };
 export type CommentRecord = IComment & { _id: Types.ObjectId };
@@ -39,9 +40,13 @@ function commentView(comment: CommentRecord, users: Authors): CommentView {
   };
 }
 
-function visibleComments(ids: Types.ObjectId[]) {
-  return Comment.find({ postId: { $in: ids }, status: { $in: visibleStatuses } })
-    .sort({ createdAt: 1, _id: 1 }).lean();
+// Bỏ bình luận bị ẩn và bình luận của tài khoản đang bị khóa (commentsCount tính từ đây nên cũng khớp).
+async function visibleComments(ids: Types.ObjectId[]) {
+  return Comment.find({
+    postId: { $in: ids },
+    status: { $in: visibleStatuses },
+    authorId: { $nin: await lockedAuthorIds() },
+  }).sort({ createdAt: 1, _id: 1 }).lean();
 }
 
 function commentForest(comments: CommentRecord[], users: Authors) {

@@ -3,14 +3,22 @@ import { Comment } from '@/models/Comment';
 import { CommentLike, PostLike } from '@/models/ContentLike';
 import { MediaAsset } from '@/models/MediaAsset';
 import { IPost, Post, visibleStatuses } from '@/models/Post';
+import { User } from '@/models/User';
 import { ContentError } from './contentHttp';
 
 type Follow = { followerId: Types.ObjectId; followingId: Types.ObjectId };
 export const newestFirst = { createdAt: -1, _id: -1 } as const;
 
+/** ID các tài khoản đang bị Admin khóa: bài viết và bình luận của họ bị ẩn với mọi người dùng. */
+export async function lockedAuthorIds(session?: ClientSession) {
+  const locked = await User.find({ status: 'LOCKED' }).select('_id').session(session ?? null).lean();
+  return locked.map(user => user._id);
+}
+
 export async function postVisibility(viewer: Types.ObjectId, audience: 'feed' | Types.ObjectId, session?: ClientSession): Promise<FilterQuery<IPost>> {
   const status = { $in: visibleStatuses };
   if (audience !== 'feed' && audience.equals(viewer)) return { status, authorId: viewer };
+  const notLocked = { authorId: { $nin: await lockedAuthorIds(session) } };
 
   const follows = mongoose.connection.db!.collection<Follow>('follows');
   const viewerFollows = { followerId: viewer, ...(audience === 'feed' ? {} : { followingId: audience }) };
@@ -23,6 +31,7 @@ export async function postVisibility(viewer: Types.ObjectId, audience: 'feed' | 
 
   return {
     status,
+    $and: [notLocked],
     $or: [
       ...(audience === 'feed' ? [{ authorId: viewer }] : []),
       { authorId: audience === 'feed' ? { $in: following } : audience, privacy: 'PUBLIC' },
@@ -32,7 +41,11 @@ export async function postVisibility(viewer: Types.ObjectId, audience: 'feed' | 
 }
 
 export async function requirePost(id: Types.ObjectId, viewer: Types.ObjectId, session?: ClientSession) {
-  const post = await Post.findOne({ _id: id, status: { $in: visibleStatuses } }).session(session ?? null);
+  const post = await Post.findOne({
+    _id: id,
+    status: { $in: visibleStatuses },
+    authorId: { $nin: await lockedAuthorIds(session) },
+  }).session(session ?? null);
   if (!post) throw new ContentError(404, 'Không tìm thấy bài viết');
   if (post.authorId.equals(viewer) || post.privacy === 'PUBLIC') return post;
   if (post.privacy === 'FRIENDS') {
