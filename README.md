@@ -2,7 +2,19 @@
 
 Một nền tảng mạng xã hội hiện đại được xây dựng dựa trên kiến trúc **MERN Stack** (MongoDB, Express.js, React, Node.js), kết hợp với **Redis** để hỗ trợ Caching / Real-time messaging và **Docker** để đóng gói môi trường phát triển & triển khai.
 
-Frontend hiện có nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [cách chạy, tài khoản demo và cấu trúc tích hợp](frontend/README.md). Các mục backend và Docker bên dưới mô tả kiến trúc dự kiến.
+Frontend nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [hướng dẫn frontend](frontend/README.md). Backend BE 1 và BE 2 dùng Next.js App Router trong `server/`. Xem [hướng dẫn backend và Swagger](server/README.md) để cấu hình và chạy API. Các phần kiến trúc Express, Redis và Docker bên dưới mô tả kế hoạch ban đầu.
+
+---
+
+## 🔑 Tài Khoản Demo
+
+Tạo bằng `node --env-file=.env.local scripts/seed.js` và `npm run seed:admin` trong `server/`. Đăng nhập tại `http://localhost:5173/login`.
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Admin | `admin@circlo.vn` | `admin123` |
+| Người dùng | `user@circlo.vn` | `user123` |
+| Người dùng | `linhtran@example.com` | `user123` |
 
 ---
 

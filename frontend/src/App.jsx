@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
-import LoginPage from './shared/auth/LoginPage';
-import Modal from './shared/components/Modal';
-import { storageService } from './shared/services/storageService';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import AdminLayout from './admin/layout/AdminLayout';
 import DashboardPage from './admin/dashboard/DashboardPage';
 import UserManagementPage from './admin/users/UserManagementPage';
@@ -15,123 +12,48 @@ import NotificationsPage from './admin/notifications/NotificationsPage';
 import ActivityLogsPage from './admin/logs/ActivityLogsPage';
 import SettingsPage from './admin/settings/SettingsPage';
 import AdminProfilePage from './admin/profile/AdminProfilePage';
-import UserHomePage from './user/UserHomePage';
 
+// Cửa vào của Cổng quản trị. CircloApp đã kiểm tra đăng nhập + quyền ADMIN qua AdminRoute,
+// nên ở đây chỉ còn điều hướng giữa các trang và toast. Mỗi trang tự quản lý cửa sổ chi tiết
+// (bấm vào bản ghi để xem) và các thao tác của nó.
 export default function App({ onLogout }) {
-  const [session, setSession] = useState(storageService.getSession());
   const [page, setPage] = useState('dashboard');
-  const [data, setData] = useState(storageService.loadData);
-  const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
-  useEffect(() => storageService.saveData(data), [data]);
-  const logout = () => {
-    storageService.clearSession();
-    setSession(null);
-    onLogout?.();
+
+  // Hủy hẹn giờ của toast trước, nếu không nó sẽ xóa luôn toast mới khi admin thao tác liên tiếp.
+  const toastTimer = useRef();
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const notify = (message, type = 'success') => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ message, type });
+    toastTimer.current = window.setTimeout(() => setToast(null), type === 'error' ? 5000 : 3200);
   };
-  const showToast = message => {
-    setToast(message);
-    window.setTimeout(() => setToast(null), 3200);
-  };
-  const handleUserAction = (action, user) => {
-    const nextStatus =
-      action === 'lock' ? 'Tạm khóa' : action === 'unlock' ? 'Hoạt động' : 'Cảnh báo';
-    const actionLabel =
-      action === 'lock'
-        ? 'Khóa tài khoản'
-        : action === 'unlock'
-          ? 'Mở khóa tài khoản'
-          : 'Gửi cảnh báo';
-    setData(current => ({
-      ...current,
-      users: current.users.map(item =>
-        item.id === user.id ? { ...item, status: nextStatus } : item
-      ),
-      notifications:
-        action === 'warning'
-          ? [
-              {
-                id: Date.now(),
-                title: 'Cảnh báo vi phạm',
-                content: `Đã gửi cảnh báo đến ${user.name}.`,
-                time: 'Vừa xong',
-                read: true,
-                type: 'Cảnh báo',
-              },
-              ...current.notifications,
-            ]
-          : current.notifications,
-      logs: [
-        {
-          id: `LOG-${Date.now()}`,
-          admin: 'Maya Chen',
-          action: actionLabel,
-          target: user.id,
-          detail: `${actionLabel} ${user.name}`,
-          time: new Date().toLocaleString('vi-VN'),
-        },
-        ...current.logs,
-      ],
-    }));
-    setModal(current => ({ ...current, status: nextStatus }));
-    showToast(`${actionLabel} ${user.name} thành công`);
-  };
-  if (!session)
-    return (
-      <LoginPage
-        onLogin={account => {
-          storageService.createSession(account);
-          setSession(account);
-        }}
-      />
-    );
-  if (session.role !== 'Admin') return <UserHomePage session={session} onLogout={logout} />;
-  const shared = { data, setData, onOpen: setModal };
+
+  const shared = { notify };
   const pages = {
-    dashboard: <DashboardPage data={data} onOpen={setModal} />,
+    dashboard: <DashboardPage {...shared} />,
     users: <UserManagementPage {...shared} />,
     posts: <PostManagementPage {...shared} />,
     comments: <CommentManagementPage {...shared} />,
     messages: <MessageManagementPage {...shared} />,
     roles: <RoleManagementPage {...shared} />,
     reports: <ReportsPage {...shared} />,
-    notifications: <NotificationsPage data={data} setData={setData} onOpen={setModal} />,
-    logs: <ActivityLogsPage data={data} onOpen={setModal} />,
-    settings: <SettingsPage />,
-    profile: (
-      <AdminProfilePage
-        mode="profile"
-        onReset={() => {
-          if (confirm('Khôi phục dữ liệu mẫu?')) setData(storageService.resetData());
-        }}
-      />
-    ),
-    password: (
-      <AdminProfilePage
-        mode="password"
-        onReset={() => {
-          if (confirm('Khôi phục dữ liệu mẫu?')) setData(storageService.resetData());
-        }}
-      />
-    ),
+    notifications: <NotificationsPage {...shared} />,
+    logs: <ActivityLogsPage {...shared} />,
+    settings: <SettingsPage {...shared} />,
+    profile: <AdminProfilePage mode="profile" {...shared} />,
+    password: <AdminProfilePage mode="password" {...shared} />,
   };
+
   return (
-    <AdminLayout page={page} setPage={setPage} data={data} setData={setData} onLogout={logout}>
+    <AdminLayout page={page} setPage={setPage} onLogout={onLogout}>
       {pages[page]}
-      {modal && (
-        <Modal
-          title="Thông tin chi tiết"
-          item={modal}
-          onClose={() => setModal(null)}
-          onUserAction={handleUserAction}
-        />
-      )}
       {toast && (
-        <div className="app-toast">
-          <CheckCircle2 />
+        <div className={`app-toast ${toast.type === 'error' ? 'error' : ''}`}>
+          {toast.type === 'error' ? <AlertTriangle /> : <CheckCircle2 />}
           <span>
-            <b>Thao tác thành công</b>
-            <small>{toast}</small>
+            <b>{toast.type === 'error' ? 'Thao tác thất bại' : 'Thao tác thành công'}</b>
+            <small>{toast.message}</small>
           </span>
           <button onClick={() => setToast(null)}>
             <X />

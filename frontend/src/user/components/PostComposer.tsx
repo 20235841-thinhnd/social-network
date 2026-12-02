@@ -5,7 +5,7 @@ import { usePostActions } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useImageSelection } from '../hooks/useImageSelection';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
-import { formatImageSize, prepareImageValue } from '../services/media/images';
+import { formatImageSize, preparePostImage } from '../services/media/images';
 import { Avatar, Button, Card, ErrorNotice } from './ui';
 
 export function PostComposer() {
@@ -23,8 +23,8 @@ export function PostComposer() {
     if (image.isRunning() || (!content.trim() && !image.previewUrl)) return;
     image.clearError();
     const saved = await submitAction.run(async () => {
-      const preparedImage = await prepareImageValue(image.selection);
-      await create.mutateAsync({ content: content.trim(), image: preparedImage });
+      const attachment = await preparePostImage(image.selection);
+      await create.mutateAsync({ content: content.trim(), ...attachment });
     }, 'Could not publish your post. Your draft is still here. Please try again.');
     if (saved) {
       setContent('');

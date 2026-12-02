@@ -54,7 +54,7 @@ export function PostCard({ post }: { post: Post }) {
   };
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden" id={`post-${post.id}`}>
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Link to={`/profile/${post.author.id}`}>
@@ -132,6 +132,9 @@ export function PostCard({ post }: { post: Post }) {
       </div>
       {post.image && (
         <img src={post.image} alt="Post attachment" className="max-h-[520px] w-full object-cover" />
+      )}
+      {post.video && (
+        <video src={post.video} controls preload="metadata" className="max-h-[520px] w-full" />
       )}
       <div className="px-4 py-3 sm:px-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 text-xs text-slate-500">

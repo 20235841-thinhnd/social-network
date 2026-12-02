@@ -25,6 +25,7 @@ interface Variables {
   id: string;
   actor: User;
   scope: SocialScope;
+  desiredLike?: boolean;
 }
 
 const validCount = (value: unknown): value is number =>
@@ -50,7 +51,7 @@ function useSocialMutation(kind: 'like' | 'follow') {
       if (!isCurrentSocialScope(client, variables.scope)) {
         return Promise.reject({ message: 'Your account changed. Please try again.', status: 409 });
       }
-      return kind === 'like' ? likesApi.toggle(variables.id) : followsApi.toggle(variables.id);
+      return kind === 'like' ? likesApi.toggle(variables.id, variables.desiredLike) : followsApi.toggle(variables.id);
     },
     onMutate: async (variables: Variables) => {
       await cancelSocialReads(client);
@@ -139,9 +140,12 @@ function useSocialMutation(kind: 'like' | 'follow') {
     if (!actor) return Promise.reject({ message: 'Sign in before trying again.', status: 401 });
     if (kind === 'follow' && actor.id === id)
       return Promise.reject({ message: 'You cannot follow yourself.', status: 400 });
-    const variables = { id, actor, scope: captureSocialScope(client) };
+    const cachedPost = kind === 'like' ? findCachedPost(client, id) : undefined;
     return shareSocialRequest(client, `${kind}:${actor.id}:${id}`, () =>
-      mutation.mutateAsync(variables)
+      mutation.mutateAsync({
+        id, actor, scope: captureSocialScope(client),
+        desiredLike: cachedPost ? !cachedPost.isLiked : undefined,
+      })
     );
   };
   const isPendingFor = (id: string) =>

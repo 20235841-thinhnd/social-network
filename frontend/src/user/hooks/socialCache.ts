@@ -1,7 +1,7 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { TOKEN_KEY } from '../constants/config';
 import { connectionPagesKey } from '../constants/queryKeys';
-import type { Comment, Paginated, Post, User } from '../types';
+import type { Comment, Paginated, Post, PostAuthor, User } from '../types';
 
 export interface SocialScope {
   epoch: number;
@@ -114,7 +114,7 @@ export const cancelSocialReads = (client: QueryClient) =>
 export const refreshSocialReads = (client: QueryClient) =>
   Promise.all(prefixes.map(prefix => client.invalidateQueries({ queryKey: [prefix] })));
 
-export function projectSocialUser(client: QueryClient, user: User): User {
+export function projectSocialUser<T extends PostAuthor>(client: QueryClient, user: T): T {
   const state = stateFor(client);
   const follow = state.follows.get(user.id);
   const followingCount = state.followingCounts.get(user.id);
@@ -123,7 +123,7 @@ export function projectSocialUser(client: QueryClient, user: User): User {
     : user;
 }
 
-function mapComment(comment: Comment, mapUser: (user: User) => User): Comment {
+function mapComment(comment: Comment, mapUser: (user: PostAuthor) => PostAuthor): Comment {
   return {
     ...comment,
     author: mapUser(comment.author),
@@ -131,7 +131,7 @@ function mapComment(comment: Comment, mapUser: (user: User) => User): Comment {
   };
 }
 
-function mapPostUsers(post: Post, mapUser: (user: User) => User): Post {
+function mapPostUsers(post: Post, mapUser: (user: PostAuthor) => PostAuthor): Post {
   return {
     ...post,
     author: mapUser(post.author),
@@ -169,7 +169,7 @@ export function updateCachedUser(client: QueryClient, id: string, update: (user:
           }
         : data
   );
-  updateCachedPosts(client, post => mapPostUsers(post, mapUser));
+  updateCachedPosts(client, post => mapPostUsers(post, user => isFullUser(user) ? mapUser(user) : user));
 }
 
 export function findCachedPost(client: QueryClient, id: string): Post | undefined {
@@ -215,10 +215,16 @@ export function findCachedUser(client: QueryClient, id: string): User | undefine
   }
 }
 
+function isFullUser(author: PostAuthor): author is User {
+  return 'email' in author && 'followersCount' in author && 'followingCount' in author;
+}
+
 function findPostUser(post: Post, id: string): User | undefined {
-  if (post.author.id === id) return post.author;
+  if (post.author.id === id && isFullUser(post.author)) return post.author;
   const findCommentUser = (comment: Comment): User | undefined =>
-    comment.author.id === id ? comment.author : comment.replies.map(findCommentUser).find(Boolean);
+    comment.author.id === id && isFullUser(comment.author)
+      ? comment.author
+      : comment.replies.map(findCommentUser).find(Boolean);
   return post.comments.map(findCommentUser).find(Boolean);
 }
 
