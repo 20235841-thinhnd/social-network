@@ -1,5 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
+export const reportActions = ['NONE', 'HIDE_CONTENT', 'WARN_USER', 'LOCK_USER'] as const;
+export type ReportAction = (typeof reportActions)[number];
+
 export interface IReport extends Document {
   id: string;
   reporterId: mongoose.Types.ObjectId;
@@ -8,6 +11,9 @@ export interface IReport extends Document {
   reason: string;
   status: 'PENDING' | 'IN_REVIEW' | 'RESOLVED' | 'REJECTED';
   resolvedBy?: mongoose.Types.ObjectId;
+  resolvedAt?: Date;
+  resolutionNote?: string;
+  actionTaken: ReportAction;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +35,10 @@ const ReportSchema = new Schema<IReport>(
       default: 'PENDING',
     },
     resolvedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    // Phục vụ Admin: thời điểm xử lý, ghi chú và biện pháp đã áp dụng lên đối tượng bị báo cáo.
+    resolvedAt: { type: Date },
+    resolutionNote: { type: String, default: '', maxlength: 1000 },
+    actionTaken: { type: String, enum: reportActions, default: 'NONE' },
   },
   {
     timestamps: true,

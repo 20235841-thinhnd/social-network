@@ -61,6 +61,23 @@
   padding: 0 17px;
   border-bottom: 1px solid #e9ecf1;
 }
+.report-columns {
+  display: grid;
+  grid-template-columns: 145px minmax(240px, 1fr) 135px 105px 84px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 17px;
+  border-bottom: 1px solid #e9edf3;
+  color: #929bad;
+  background: #f8fafc;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+}
+.report-columns span:last-child {
+  text-align: right;
+}
 .report-list > header > div {
   display: flex;
   align-items: center;
@@ -83,18 +100,21 @@
   font-size: 8px;
 }
 .report-list > article {
-  min-height: 70px;
+  min-height: 76px;
   display: grid;
-  grid-template-columns: 145px minmax(240px, 1fr) 135px 105px 75px;
+  grid-template-columns: 145px minmax(240px, 1fr) 135px 105px 84px;
   align-items: center;
   gap: 12px;
   padding: 10px 17px;
   border-bottom: 1px solid #edf0f4;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .report-list > article:hover {
-  background: #fafbfc;
+  background: #f8faff;
+  box-shadow: inset 3px 0 #7c6cf2;
 }
 .report-id {
   display: flex;
@@ -231,6 +251,9 @@
   }
   .report-list > article {
     grid-template-columns: 120px 1fr 100px;
+  }
+  .report-columns {
+    display: none;
   }
   .report-date,
   .report-list > article > .badge {

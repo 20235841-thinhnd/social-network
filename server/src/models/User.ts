@@ -16,6 +16,9 @@ export interface IUser extends Document {
   followersCount: number;
   followingCount: number;
   postsCount: number;
+  statusReason?: string;
+  statusUpdatedAt?: Date;
+  lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -35,6 +38,10 @@ const UserSchema = new Schema<IUser>(
     followersCount: { type: Number, default: 0 },
     followingCount: { type: Number, default: 0 },
     postsCount: { type: Number, default: 0 },
+    // Phục vụ Admin: lý do khóa/cảnh báo gần nhất, thời điểm đổi trạng thái, lần đăng nhập cuối.
+    statusReason: { type: String, default: '' },
+    statusUpdatedAt: { type: Date },
+    lastLoginAt: { type: Date },
   },
   {
     timestamps: true,

@@ -6,6 +6,18 @@ Frontend nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [h�
 
 ---
 
+## 🔑 Tài Khoản Demo
+
+Tạo bằng `node --env-file=.env.local scripts/seed.js` và `npm run seed:admin` trong `server/`. Đăng nhập tại `http://localhost:5173/login`.
+
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| Admin | `admin@circlo.vn` | `admin123` |
+| Người dùng | `user@circlo.vn` | `user123` |
+| Người dùng | `linhtran@example.com` | `user123` |
+
+---
+
 ## 🚀 Công Nghệ Sử Dụng
 
 ### **Frontend**

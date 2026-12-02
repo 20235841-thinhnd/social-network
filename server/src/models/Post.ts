@@ -18,6 +18,9 @@ export interface IPost {
   commentsCount: number;
   reportsCount: number;
   interactionVersion: number;
+  moderationReason?: string;
+  moderatedBy?: Types.ObjectId;
+  moderatedAt?: Date;
   createdAt: Date;
 }
 
@@ -33,7 +36,11 @@ const schema = new Schema<IPost>({
   commentsCount: { type: Number, default: 0, min: 0 },
   reportsCount: { type: Number, default: 0, min: 0 },
   interactionVersion: { type: Number, default: 0 },
-}, { timestamps: true, collection: 'posts' });
+  // Kiểm duyệt của Admin (ẩn/khôi phục bài viết).
+  moderationReason: { type: String, default: '' },
+  moderatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+  moderatedAt: Date,
+},{ timestamps: true, collection: 'posts' });
 
 schema.index({ authorId: 1, createdAt: -1, _id: -1 });
 schema.index({ status: 1, createdAt: -1, _id: -1 });

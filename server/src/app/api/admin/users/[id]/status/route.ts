@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
-import { ActivityLog } from '@/models/ActivityLog';
+import { applyUserStatus, errorMessage, httpStatusOf, isObjectId } from '@/services/adminService';
 
+// PATCH /api/admin/users/:id/status { status: ACTIVE | WARNING | LOCKED, reason? }
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -12,10 +13,14 @@ export async function PATCH(
   if (errorResponse) return errorResponse;
 
   const { id } = await params;
+  if (!isObjectId(id)) {
+    return NextResponse.json({ message: 'ID người dùng không hợp lệ' }, { status: 400 });
+  }
 
   try {
     const body = await req.json();
     const { status } = body;
+    const reason = String(body.reason || '').trim().slice(0, 500);
 
     if (!['ACTIVE', 'WARNING', 'LOCKED'].includes(status)) {
       return NextResponse.json(
@@ -30,35 +35,17 @@ export async function PATCH(
       return NextResponse.json({ message: 'Người dùng không tồn tại' }, { status: 404 });
     }
 
-    const oldStatus = targetUser.status;
-    targetUser.status = status;
-    await targetUser.save();
-
-    // Log admin action
-    const actionLabel =
-      status === 'LOCKED'
-        ? 'Khóa tài khoản'
-        : status === 'ACTIVE'
-        ? 'Mở khóa tài khoản'
-        : 'Cảnh báo tài khoản';
-
-    await ActivityLog.create({
-      adminId: adminUser!.id,
-      adminName: adminUser!.name,
-      action: actionLabel,
-      target: targetUser.id,
-      detail: `${actionLabel} [${targetUser.username}] từ ${oldStatus} sang ${status}`,
-    });
+    const actionLabel = await applyUserStatus(adminUser!, targetUser, status, reason);
 
     return NextResponse.json({
       success: true,
       user: targetUser.toJSON(),
       message: `${actionLabel} thành công`,
     });
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { message: error.message || 'Lỗi khi cập nhật trạng thái người dùng' },
-      { status: 500 }
+      { message: errorMessage(error, 'Lỗi khi cập nhật trạng thái người dùng') },
+      { status: httpStatusOf(error) }
     );
   }
 }

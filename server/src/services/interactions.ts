@@ -3,7 +3,7 @@ import { Comment, commentContentLimit, maxCommentDepth } from '@/models/Comment'
 import { CommentLike, PostLike } from '@/models/ContentLike';
 import { Post, visibleStatuses } from '@/models/Post';
 import { ContentError, objectId, textField } from './contentHttp';
-import { contentTransaction, requireOwner, requirePost } from './contentVisibility';
+import { contentTransaction, lockedAuthorIds, requireOwner, requirePost } from './contentVisibility';
 import { serializeComment, serializeComments } from './contentViews';
 
 type InteractionType = 'POST_LIKE' | 'POST_COMMENT' | 'COMMENT_REPLY';
@@ -67,7 +67,11 @@ function commentContent(body: Record<string, unknown>) {
 
 async function requireComment(id: Types.ObjectId, session: ClientSession, postId?: Types.ObjectId) {
   const filter = { status: { $in: visibleStatuses }, ...(postId ? { postId } : {}) };
-  const comment = await Comment.findOne({ _id: id, ...filter }).session(session).lean();
+  const comment = await Comment.findOne({
+    _id: id,
+    ...filter,
+    authorId: { $nin: await lockedAuthorIds(session) },
+  }).session(session).lean();
   if (comment) {
     let parentId = comment.parentId;
     let ancestors = 0;

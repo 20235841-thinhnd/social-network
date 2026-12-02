@@ -1,4 +1,5 @@
 import { contentPaths, contentSchemas } from './swaggerContent';
+import { adminPaths } from './swaggerAdmin';
 
 export const swaggerDocument = {
   openapi: '3.0.0',
@@ -616,5 +617,6 @@ export const swaggerDocument = {
         responses: { 200: { description: 'Tin nhắn đã gửi' } },
       },
     },
+    ...adminPaths,
   },
 };
