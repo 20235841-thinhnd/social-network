@@ -7,11 +7,15 @@ import { useImageSelection } from '../hooks/useImageSelection';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
 import { formatImageSize, preparePostImage } from '../services/media/images';
 import { Avatar, Button, Card, ErrorNotice } from './ui';
+import { PostPrivacySelect } from './PostPrivacyControl';
+import { ImageWithFallback } from './ImageWithFallback';
+import type { PostPrivacy } from '../types';
 
 export function PostComposer() {
   const { user } = useAuth();
   const { create } = usePostActions();
   const [content, setContent] = useState('');
+  const [privacy, setPrivacy] = useState<PostPrivacy>('PUBLIC');
   const image = useImageSelection();
   const submitAction = useAsyncAction();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -24,7 +28,11 @@ export function PostComposer() {
     image.clearError();
     const saved = await submitAction.run(async () => {
       const attachment = await preparePostImage(image.selection);
-      await create.mutateAsync({ content: content.trim(), ...attachment });
+      await create.mutateAsync({
+        content: content.trim(),
+        ...(privacy === 'PUBLIC' ? {} : { privacy }),
+        ...attachment,
+      });
     }, 'Could not publish your post. Your draft is still here. Please try again.');
     if (saved) {
       setContent('');
@@ -45,10 +53,13 @@ export function PostComposer() {
           className="min-h-20 flex-1 resize-none rounded-xl bg-slate-50 p-3 text-sm outline-none ring-violet-100 placeholder:text-slate-400 focus:ring-4"
         />
       </div>
+      <div className="mt-3">
+        <PostPrivacySelect value={privacy} onChange={setPrivacy} disabled={busy} />
+      </div>
       {image.previewUrl && (
         <div className="mt-3">
           <div className="relative overflow-hidden rounded-xl">
-            <img
+            <ImageWithFallback
               src={image.previewUrl}
               alt="Post upload preview"
               className="max-h-72 w-full object-cover"

@@ -5,7 +5,12 @@ import { AuthProvider, useAuth } from './user/hooks/useAuth';
 import { isAdmin } from './shared/auth/roles';
 import { LoadingState } from './user/components/ui';
 import { UserLayout } from './user/layouts/UserLayout';
-import { ForgotPasswordPage, LoginPage, RegisterPage } from './user/pages/AuthPages';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  ResetPasswordPage,
+} from './user/pages/AuthPages';
 import { HomePage } from './user/pages/HomePage';
 import { ConnectionsPage } from './user/pages/ConnectionsPage';
 import { MessagesPage } from './user/pages/MessagesPage';
@@ -61,6 +66,7 @@ const router = createBrowserRouter([
       { path: '/login', Component: LoginPage },
       { path: '/register', Component: RegisterPage },
       { path: '/forgot-password', Component: ForgotPasswordPage },
+      { path: '/reset-password', Component: ResetPasswordPage },
     ],
   },
   {

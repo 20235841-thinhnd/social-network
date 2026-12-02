@@ -24,6 +24,8 @@ Tài khoản demo:
 
 Mock User tiếp tục chấp nhận email và mật khẩu không trống như prototype cũ; email chưa có trong dữ liệu mở tài khoản User mẫu. Riêng email Admin cần đúng mật khẩu demo. Có thể tạo tài khoản User mới tại `/register`.
 
+Với tài khoản User đã đặt lại mật khẩu trong mock, đăng nhập phải dùng đúng mật khẩu mới. Thay đổi này được lưu trong trình duyệt đang dùng; không đổi mật khẩu của tài khoản trên backend.
+
 ## Cấu trúc
 
 ```text
@@ -68,9 +70,17 @@ Bài viết hỗ trợ một ảnh; avatar và ảnh bìa có bộ chọn riêng
 
 Cấu hình mặc định ở `src/user/constants/images.ts`: JPG, PNG, WebP, GIF; tối đa 5 MB (5 × 1024 × 1024 byte) mỗi ảnh. Đây là giới hạn phía frontend trong lúc chờ thống nhất với backend; backend vẫn cần kiểm tra file theo chính sách chung.
 
-`useImageSelection` giữ riêng file gốc, preview và URL của ảnh đã lưu. `services/media/images.ts` cung cấp `prepareImageValue` để chuẩn bị giá trị gửi API; hiện adapter này vẫn mã hóa file thành data URL để tương thích mock/JSON API cũ. Bỏ ảnh gửi chuỗi rỗng theo quy ước demo hiện tại. Giao diện không gửi URL preview thay cho URL đã upload.
+`useImageSelection` giữ riêng file gốc, preview và URL của ảnh đã lưu. Khi dùng mock, ảnh được mã hóa thành data URL. Adapter API thật dùng multipart `POST /media/upload`: bài viết gửi `mediaId`, hồ sơ dùng `secure_url` cho avatar/cover. Bỏ ảnh gửi chuỗi rỗng. Giao diện không gửi URL preview thay cho URL đã upload.
 
-Chưa có upload Cloudinary. Khi nhóm chốt API, thay nhánh xử lý file trong `prepareImageValue` bằng upload và trả URL lưu trữ; thống nhất response URL/ID, cách xóa ảnh và xử lý ảnh đã upload nhưng chưa lưu được bài/hồ sơ. Không cần viết lại phần chọn ảnh. Hồ sơ mock còn lưu trong trình duyệt nên ảnh lớn có thể vượt dung lượng lưu trữ; khi lưu thất bại, bản nháp và hồ sơ cũ được giữ nguyên.
+Luồng Cloudinary có adapter nhưng cần xác nhận với dịch vụ và cấu hình thật khi tích hợp. Hồ sơ mock lưu trong trình duyệt nên ảnh lớn có thể vượt dung lượng lưu trữ; khi lưu thất bại, bản nháp và hồ sơ cũ được giữ nguyên.
+
+## Quyền riêng tư, bình luận và đặt lại mật khẩu trong mock
+
+- Form đăng và sửa bài có bộ chọn **Public / Friends / Private**; thẻ bài viết hiển thị nhãn quyền riêng tư. Mock lọc cả Feed và danh sách bài trên Profile: Public cho mọi tài khoản xem, Friends dành cho hai người theo dõi lẫn nhau, Private chỉ tác giả xem. Like, bình luận và báo cáo cũng kiểm tra quyền xem. Trong dữ liệu ban đầu, Maya và Sofia theo dõi lẫn nhau.
+- Bình luận và trả lời có **Like/Unlike**, số lượt thích theo tài khoản, và **Edit** dành cho tác giả. Lưu thành công cập nhật các bản hiển thị trên Feed/Profile; lỗi giữ nguyên bản nháp sửa và số lượt thích đã xác nhận. Các thao tác trong cùng nhánh được khóa khi đang gửi. Lượt thích bình luận lưu tại `circlo_mock_comment_likes_v1`; nội dung bài viết, bình luận và chỉnh sửa vẫn tồn tại trong phiên trang hiện tại như mock trước đây.
+- Vào `/forgot-password`, nhập email mẫu như `noah@example.com`, `maya@example.com`, `user@circlo.vn` hoặc email đã đăng ký trong trình duyệt. Mock không gửi email: màn xác nhận có nút **Choose a new password** dẫn đến `/reset-password?token=...`. Link có hiệu lực 15 phút, dùng một lần; xin link mới vô hiệu link trước của cùng tài khoản. Form có nhập/xác nhận mật khẩu, hiện/ẩn, báo lỗi không khớp và màn thành công. Link thiếu, sai, hết hạn hoặc đã dùng có hướng dẫn xin lại.
+- Mật khẩu demo sau khi reset lưu dạng digest có salt trong `circlo_mock_passwords_v1`, dùng để kiểm tra lần đăng nhập sau. Đây chỉ là dữ liệu demo phía trình duyệt, không thay thế xác thực hoặc đổi mật khẩu thật trên server. Đặt lại mật khẩu mới hiện chỉ bật ở chế độ mock; phần token/email/API thật chờ BE 1.
+- Avatar lỗi chuyển sang chữ viết tắt; ảnh bài viết, ảnh bìa và preview có khung dự phòng. Modal dùng `dialog` để giữ focus bên trong, hỗ trợ Escape và trả focus về nút mở; nội dung dài cuộn trong modal. Đóng modal bị khóa khi thao tác đang gửi.
 
 ## Like và follow
 

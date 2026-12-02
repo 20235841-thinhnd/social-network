@@ -4,10 +4,13 @@ import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { useDeleteComment, usePostActions } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import type { Post } from '../types';
+import type { Post, PostPrivacy } from '../types';
 import { CommentItem } from './CommentItem';
 import { ReportPostDialog } from './ReportPostDialog';
 import { Avatar, Button, Card, ErrorNotice, Modal } from './ui';
+import { PostPrivacyBadge, PostPrivacySelect } from './PostPrivacyControl';
+import { ImageWithFallback } from './ImageWithFallback';
+import { useCommentActions } from '../hooks/useCommentActions';
 
 const relativeTime = (date: string) => {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
@@ -21,6 +24,7 @@ export function PostCard({ post }: { post: Post }) {
   const { user } = useAuth();
   const actions = usePostActions();
   const removeComment = useDeleteComment();
+  const commentActions = useCommentActions();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -28,6 +32,7 @@ export function PostCard({ post }: { post: Post }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [editText, setEditText] = useState(post.content);
+  const [editPrivacy, setEditPrivacy] = useState<PostPrivacy>(post.privacy ?? 'PUBLIC');
   const likeAction = useAsyncAction();
   const commentAction = useAsyncAction();
   const editAction = useAsyncAction();
@@ -67,8 +72,12 @@ export function PostCard({ post }: { post: Post }) {
             >
               {post.author.name}
             </Link>
-            <p className="text-xs text-slate-500">
-              @{post.author.username} · {relativeTime(post.createdAt)}
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500">
+              <span>
+                @{post.author.username} · {relativeTime(post.createdAt)}
+              </span>
+              <span aria-hidden="true">·</span>
+              <PostPrivacyBadge privacy={post.privacy} />
             </p>
           </div>
           {user && (
@@ -88,6 +97,7 @@ export function PostCard({ post }: { post: Post }) {
                       <button
                         onClick={() => {
                           setEditText(post.content);
+                          setEditPrivacy(post.privacy ?? 'PUBLIC');
                           editAction.clearError();
                           setEditOpen(true);
                           setMenuOpen(false);
@@ -131,7 +141,11 @@ export function PostCard({ post }: { post: Post }) {
         </p>
       </div>
       {post.image && (
-        <img src={post.image} alt="Post attachment" className="max-h-[520px] w-full object-cover" />
+        <ImageWithFallback
+          src={post.image}
+          alt="Post attachment"
+          className="max-h-[520px] w-full object-cover"
+        />
       )}
       {post.video && (
         <video src={post.video} controls preload="metadata" className="max-h-[520px] w-full" />
@@ -179,7 +193,9 @@ export function PostCard({ post }: { post: Post }) {
                   actions.comment.mutateAsync({ postId: post.id, content: text, parentId: id })
                 }
                 onDelete={id => removeComment.mutateAsync(id)}
-                isDeleting={removeComment.isDeleting}
+                onLike={commentActions.like}
+                onEdit={commentActions.edit}
+                isDeleting={id => removeComment.isDeleting(id) || commentActions.isPending(id)}
               />
             ))}
           </div>
@@ -213,12 +229,19 @@ export function PostCard({ post }: { post: Post }) {
         </div>
       </div>
       <Modal open={editOpen} onClose={closeEdit} title="Edit post" busy={editAction.pending}>
+        <PostPrivacySelect
+          value={editPrivacy}
+          onChange={setEditPrivacy}
+          disabled={editAction.pending}
+        />
         <textarea
+          aria-label="Post content"
+          autoFocus
           value={editText}
           onChange={e => setEditText(e.target.value)}
           rows={5}
           disabled={editAction.pending}
-          className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
+          className="mt-4 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
         />
         <ErrorNotice message={editAction.error} className="mt-3" />
         <div className="mt-4 flex justify-end gap-2">
@@ -227,10 +250,15 @@ export function PostCard({ post }: { post: Post }) {
           </Button>
           <Button
             loading={editAction.pending}
-            disabled={!editText.trim() && !post.image}
+            disabled={!editText.trim() && !post.image && !post.video}
             onClick={async () => {
               const saved = await editAction.run(
-                () => actions.update.mutateAsync({ id: post.id, content: editText }),
+                () =>
+                  actions.update.mutateAsync({
+                    id: post.id,
+                    content: editText,
+                    ...(editPrivacy === (post.privacy ?? 'PUBLIC') ? {} : { privacy: editPrivacy }),
+                  }),
                 'Could not save this post. Your changes are still here. Please try again.'
               );
               if (saved) setEditOpen(false);
