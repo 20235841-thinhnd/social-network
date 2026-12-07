@@ -1,4 +1,15 @@
-import { Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Flag,
+  Heart,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
@@ -11,6 +22,8 @@ import { Avatar, Button, Card, ErrorNotice, Modal } from './ui';
 import { PostPrivacyBadge, PostPrivacySelect } from './PostPrivacyControl';
 import { ImageWithFallback } from './ImageWithFallback';
 import { useCommentActions } from '../hooks/useCommentActions';
+import { useBookmarks } from '../hooks/useBookmarks';
+import { SharePostDialog } from './SharePostDialog';
 
 const relativeTime = (date: string) => {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
@@ -25,12 +38,15 @@ export function PostCard({ post }: { post: Post }) {
   const actions = usePostActions();
   const removeComment = useDeleteComment();
   const commentActions = useCommentActions();
+  const bookmarks = useBookmarks();
+  const saved = bookmarks.isSaved(post.id);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [editText, setEditText] = useState(post.content);
   const [editPrivacy, setEditPrivacy] = useState<PostPrivacy>(post.privacy ?? 'PUBLIC');
   const likeAction = useAsyncAction();
@@ -160,7 +176,7 @@ export function PostCard({ post }: { post: Post }) {
             {post.commentsCount} comments
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2">
+        <div className="grid grid-cols-4 gap-1 pt-2 sm:gap-2">
           <Button
             variant="ghost"
             onClick={() => {
@@ -168,7 +184,7 @@ export function PostCard({ post }: { post: Post }) {
             }}
             loading={likeAction.pending || actions.like.isLikePending(post.id)}
             aria-pressed={post.isLiked}
-            className={post.isLiked ? '!text-rose-600' : ''}
+            className={`min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${post.isLiked ? '!text-rose-600' : ''}`}
           >
             <Heart className={`size-5 ${post.isLiked ? 'fill-current' : ''}`} />
             {post.isLiked ? 'Liked' : 'Like'}
@@ -177,9 +193,32 @@ export function PostCard({ post }: { post: Post }) {
             variant="ghost"
             onClick={() => setCommentsOpen(!commentsOpen)}
             disabled={actions.comment.isPending || removeComment.isPending}
+            className="min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
           >
             <MessageCircle className="size-5" />
             Comment
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShareOpen(true)}
+            aria-label="Share post"
+            aria-haspopup="dialog"
+            className="min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+          >
+            <Share2 className="size-5" />
+            Share
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => bookmarks.toggle(post)}
+            aria-label={saved ? 'Unsave post' : 'Save post'}
+            aria-pressed={saved}
+            className={`min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${saved ? '!text-violet-700' : ''}`}
+          >
+            {saved ? <BookmarkCheck className="size-5" /> : <Bookmark className="size-5" />}
+            {saved ? 'Saved' : 'Save'}
           </Button>
         </div>
         <ErrorNotice message={likeAction.error} className="mt-2" />
@@ -298,6 +337,7 @@ export function PostCard({ post }: { post: Post }) {
           </Button>
         </div>
       </Modal>
+      {shareOpen && <SharePostDialog post={post} onClose={() => setShareOpen(false)} />}
       {!ownPost && user && (
         <ReportPostDialog
           open={reportOpen}

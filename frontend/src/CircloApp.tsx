@@ -19,6 +19,7 @@ import { EditProfilePage, ProfilePage } from './user/pages/ProfilePages';
 import { SearchPage } from './user/pages/SearchPage';
 import { SettingsPage } from './user/pages/SettingsPage';
 import { NotFoundPage } from './user/pages/NotFoundPage';
+import { SavedPostsPage } from './user/pages/SavedPostsPage';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
@@ -80,6 +81,7 @@ const router = createBrowserRouter([
             Component: UserLayout,
             children: [
               { path: '/', Component: HomePage },
+              { path: '/saved', Component: SavedPostsPage },
               { path: '/profile/edit', Component: EditProfilePage },
               { path: '/profile/:id', Component: ProfilePage },
               { path: '/profile/:id/followers', element: <ConnectionsPage type="followers" /> },

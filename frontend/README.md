@@ -82,6 +82,12 @@ Luồng Cloudinary có adapter nhưng cần xác nhận với dịch vụ và c�
 - Mật khẩu demo sau khi reset lưu dạng digest có salt trong `circlo_mock_passwords_v1`, dùng để kiểm tra lần đăng nhập sau. Đây chỉ là dữ liệu demo phía trình duyệt, không thay thế xác thực hoặc đổi mật khẩu thật trên server. Đặt lại mật khẩu mới hiện chỉ bật ở chế độ mock; phần token/email/API thật chờ BE 1.
 - Avatar lỗi chuyển sang chữ viết tắt; ảnh bài viết, ảnh bìa và preview có khung dự phòng. Modal dùng `dialog` để giữ focus bên trong, hỗ trợ Escape và trả focus về nút mở; nội dung dài cuộn trong modal. Đóng modal bị khóa khi thao tác đang gửi.
 
+## Giao diện Share và Bookmarks
+
+- Mỗi bài viết có nút **Share** mở form nhập lời dẫn, chọn Public/Friends/Private và **Preview share** để xem bố cục bài chia sẻ. Có thể quay lại chỉnh nội dung hoặc đóng bằng Done, Escape hay nút đóng. Đây mới là giao diện xem trước, chưa tạo bài chia sẻ hoặc gọi API.
+- Nút **Save / Saved** lưu hoặc bỏ lưu tạm để xem thử giao diện. Mục **Saved posts** trong menu desktop và menu mobile mở `/saved`, có danh sách bài đã chọn, tìm kiếm, bỏ lưu, mở hồ sơ tác giả và xem trước chia sẻ. Có trạng thái danh sách rỗng và không có kết quả tìm kiếm.
+- Bookmarks chỉ giữ trong bộ nhớ khi chuyển trang của tài khoản đang dùng. Tải lại trang, đăng xuất hoặc đổi tài khoản sẽ xóa danh sách xem thử. Chưa dùng LocalStorage và chưa gọi các API share/save.
+
 ## Like và follow
 
 Like/unlike và follow/unfollow cập nhật trạng thái, số đếm ngay khi bấm và đồng bộ giữa bảng tin, hồ sơ, tìm kiếm và danh sách kết nối. Nút khóa theo từng bài/người đang gửi; các bản hiển thị cùng một đối tượng dùng chung yêu cầu để tránh toggle trùng. Khi API lỗi, chỉ trạng thái của thao tác thất bại được khôi phục và có thông báo để thử lại. Không có nút tự follow tài khoản đang đăng nhập.
