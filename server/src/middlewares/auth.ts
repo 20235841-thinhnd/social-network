@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { connectDB } from '../config/db';
+import { isTokenBlacklisted } from '../config/redis';
 import { User, IUser } from '../models/User';
 import { isMaintenanceMode, MAINTENANCE_MESSAGE } from '../models/AdminSetting';
 
@@ -33,6 +34,7 @@ export async function getAuthUser(req: NextRequest): Promise<IUser | null> {
 
   const token = authHeader.split(' ')[1];
   try {
+    if (await isTokenBlacklisted(token)) return null;
     const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
     if (!decoded || !decoded.id) return null;
 

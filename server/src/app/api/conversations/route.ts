@@ -6,6 +6,7 @@ import { Conversation } from '@/models/Conversation';
 import { Message } from '@/models/Message';
 import { User, IUser } from '@/models/User';
 import { Follow } from '@/models/Follow';
+import { getPresenceForUsers } from '@/realtime/presence';
 
 export async function GET(req: NextRequest) {
   const { user, errorResponse } = await requireAuth(req);
@@ -48,6 +49,7 @@ export async function GET(req: NextRequest) {
       followingId: { $in: otherParticipantIds },
     });
     const followingSet = new Set(follows.map(f => f.followingId.toString()));
+    const presenceMap = await getPresenceForUsers(otherParticipantIds.map(id => id.toString()));
 
     const data = conversations
       .map(c => {
@@ -78,6 +80,8 @@ export async function GET(req: NextRequest) {
             followersCount: other.followersCount || 0,
             followingCount: other.followingCount || 0,
             isFollowing: followingSet.has(otherId),
+            isOnline: presenceMap[otherId]?.online ?? false,
+            lastSeen: presenceMap[otherId]?.lastSeen ?? null,
           },
           messages: convMessages.map(m => ({
             id: m._id ? m._id.toString() : m.id,
