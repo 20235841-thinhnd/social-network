@@ -5,5 +5,5 @@ export const followsApi = {
   toggle: async (userId: string) =>
     API_CONFIG.useMock
       ? mockApi.toggleFollow(userId)
-      : (await apiClient.post(`/users/${userId}/follow`)).data,
+      : (await apiClient.post(`/users/${encodeURIComponent(userId)}/follow`)).data,
 };

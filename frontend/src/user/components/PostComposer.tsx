@@ -1,5 +1,6 @@
 import { ImagePlus, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import { usePostActions } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
@@ -10,9 +11,16 @@ import { Avatar, Button, Card, ErrorNotice } from './ui';
 import { PostPrivacySelect } from './PostPrivacyControl';
 import { ImageWithFallback } from './ImageWithFallback';
 import type { PostPrivacy } from '../types';
+import { POST_CONTENT_LIMIT } from '../constants/content';
+import {
+  assertCurrentSocialScope,
+  captureSocialScope,
+  isCurrentSocialScope,
+} from '../hooks/socialCache';
 
 export function PostComposer() {
   const { user } = useAuth();
+  const client = useQueryClient();
   const { create } = usePostActions();
   const [content, setContent] = useState('');
   const [privacy, setPrivacy] = useState<PostPrivacy>('PUBLIC');
@@ -26,15 +34,17 @@ export function PostComposer() {
   const submit = async () => {
     if (image.isRunning() || (!content.trim() && !image.previewUrl)) return;
     image.clearError();
+    const scope = captureSocialScope(client);
     const saved = await submitAction.run(async () => {
       const attachment = await preparePostImage(image.selection);
+      assertCurrentSocialScope(client, scope);
       await create.mutateAsync({
         content: content.trim(),
         ...(privacy === 'PUBLIC' ? {} : { privacy }),
         ...attachment,
       });
     }, 'Could not publish your post. Your draft is still here. Please try again.');
-    if (saved) {
+    if (saved && isCurrentSocialScope(client, scope)) {
       setContent('');
       image.reset();
     }
@@ -46,6 +56,8 @@ export function PostComposer() {
         <Avatar src={user.avatar} name={user.name} />
         <textarea
           value={content}
+          maxLength={POST_CONTENT_LIMIT}
+          aria-label="Post content"
           onChange={e => setContent(e.target.value)}
           rows={3}
           disabled={busy}

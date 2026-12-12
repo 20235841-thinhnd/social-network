@@ -107,6 +107,10 @@ const commentPost = (id: string, viewerId: string): Post =>
   fail('Comment not found.', 404);
 
 export const mockApi = {
+  getPost: (id: string): Promise<Post> => {
+    const viewer = requireViewer();
+    return wait(projectPost(visiblePost(id, viewer.id), viewer.id));
+  },
   async login(input: LoginInput): Promise<AuthResponse> {
     if (!input.email || !input.password) fail('Email and password are required');
     const email = input.email.trim().toLowerCase();

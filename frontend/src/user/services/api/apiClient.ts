@@ -1,21 +1,36 @@
 import axios from 'axios';
-import { API_CONFIG, TOKEN_KEY } from '../../constants/config';
+import { API_CONFIG, SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../../constants/config';
 import type { ApiErrorShape } from '../../types';
 
 export const apiClient = axios.create({
   baseURL: API_CONFIG.baseUrl,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 20_000,
 });
 
 apiClient.interceptors.request.use(config => {
   const token = localStorage.getItem(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token && !config.headers.Authorization) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
 apiClient.interceptors.response.use(
   response => response,
-  error => Promise.reject(asApiError(error))
+  error => {
+    if (!API_CONFIG.useMock && axios.isAxiosError(error) && error.response?.status === 401) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const authorization = error.config?.headers?.Authorization;
+      const isPublicAuth =
+        /\/auth\/(login|register|forgot-password|reset-password|logout)(?:[/?]|$)/.test(
+          error.config?.url ?? ''
+        );
+      // A response from the previous account must not log out the current one.
+      if (!isPublicAuth && token && authorization === `Bearer ${token}`) {
+        window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { token } }));
+      }
+    }
+    return Promise.reject(asApiError(error));
+  }
 );
 
 export function asApiError(error: unknown): ApiErrorShape {

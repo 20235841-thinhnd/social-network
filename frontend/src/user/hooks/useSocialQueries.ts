@@ -12,11 +12,21 @@ import { commentsApi } from '../services/api/comments.api';
 import { messagesApi } from '../services/api/messages.api';
 import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
+import { asApiError } from '../services/api/apiClient';
 import { usersApi } from '../services/api/users.api';
 import { authApi } from '../services/api/auth.api';
 import type { Paginated, Post, PostPrivacy, UpdateProfileInput, User } from '../types';
 import { assertPageProgress, nextPageParam } from '../utils/pagination';
-import { projectSocialPost, projectSocialUser } from './socialCache';
+import {
+  projectSocialPost,
+  projectSocialUser,
+  captureSocialScope,
+  isCurrentSocialScope,
+  refreshSocialReads,
+  syncProfileCache,
+  removeCachedPost,
+  updateCachedPosts,
+} from './socialCache';
 import { useFollowMutation, useLikeMutation } from './useSocialMutations';
 import { reportsApi } from '../services/api/reports.api';
 export { useDeleteComment } from './useDeleteComment';
@@ -25,6 +35,7 @@ const invalidateSocial = (client: ReturnType<typeof useQueryClient>) =>
   Promise.all([
     client.invalidateQueries({ queryKey: ['feed'] }),
     client.invalidateQueries({ queryKey: ['user-posts'] }),
+    client.invalidateQueries({ queryKey: ['post'] }),
   ]);
 
 export function useNewsFeed() {
@@ -47,14 +58,19 @@ export function useNewsFeed() {
 
 export function usePostActions() {
   const client = useQueryClient();
-  const refresh = () => invalidateSocial(client);
+  const begin = () => captureSocialScope(client);
+  const refresh = (_result: unknown, _input: unknown, scope: ReturnType<typeof begin>) =>
+    isCurrentSocialScope(client, scope) ? invalidateSocial(client) : undefined;
   return {
     create: useMutation({
       mutationKey: ['post-write', 'create'],
+      onMutate: begin,
       mutationFn: postsApi.createPost,
       onSuccess: refresh,
     }),
     update: useMutation({
+      mutationKey: ['post-write', 'update'],
+      onMutate: begin,
       mutationFn: ({
         id,
         content,
@@ -64,15 +80,27 @@ export function usePostActions() {
         content: string;
         privacy?: PostPrivacy;
       }) => postsApi.updatePost(id, content, privacy),
-      onSuccess: refresh,
+      onSuccess: (updated, _input, scope) => {
+        if (!isCurrentSocialScope(client, scope)) return;
+        updateCachedPosts(client, post =>
+          post.id === updated.id ? projectSocialPost(client, updated) : post
+        );
+        return invalidateSocial(client);
+      },
     }),
     remove: useMutation({
       mutationKey: ['post-write', 'delete'],
+      onMutate: begin,
       mutationFn: postsApi.deletePost,
-      onSuccess: refresh,
+      onSuccess: (_result, id, scope) => {
+        if (!isCurrentSocialScope(client, scope)) return;
+        removeCachedPost(client, id);
+        return invalidateSocial(client);
+      },
     }),
     like: useLikeMutation(),
     comment: useMutation({
+      onMutate: begin,
       mutationFn: ({
         postId,
         content,
@@ -85,6 +113,17 @@ export function usePostActions() {
       onSuccess: refresh,
     }),
   };
+}
+
+export function usePost(id: string) {
+  const client = useQueryClient();
+  return useQuery<Post | null>({
+    queryKey: ['post', id],
+    queryFn: async ({ signal }) => projectSocialPost(client, await postsApi.getPost(id, signal)),
+    enabled: Boolean(id),
+    retry: (attempt, error) =>
+      attempt < 1 && ![400, 401, 403, 404].includes(asApiError(error).status),
+  });
 }
 
 export function useUser(id: string) {
@@ -170,10 +209,13 @@ export const useReportPost = () => useMutation({ mutationFn: reportsApi.create, 
 export function useUpdateProfile(onSuccess: (user: User) => void) {
   const client = useQueryClient();
   return useMutation({
+    onMutate: () => captureSocialScope(client),
     mutationFn: (input: UpdateProfileInput) => usersApi.updateProfile(input),
-    onSuccess: updated => {
-      client.invalidateQueries({ queryKey: ['user'] });
+    onSuccess: (updated, _input, scope) => {
+      if (!scope || !isCurrentSocialScope(client, scope)) return;
+      syncProfileCache(client, updated);
       onSuccess(updated);
+      return refreshSocialReads(client);
     },
   });
 }

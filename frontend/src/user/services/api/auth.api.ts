@@ -11,6 +11,7 @@ import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
 import { storageService } from '../../../shared/services/storageService';
 import { isAdmin } from '../../../shared/auth/roles';
+import { mapAuthResponse, mapUserResponse } from './mappers';
 
 function saveSession(user: User) {
   // Bridge to Hang's existing admin entrypoint without changing its components.
@@ -39,7 +40,9 @@ export const authApi = {
   async login(input: LoginInput): Promise<AuthResponse> {
     const result = API_CONFIG.useMock
       ? await mockApi.login(input)
-      : (await apiClient.post<AuthResponse>('/auth/login', input)).data;
+      : mapAuthResponse(
+          (await apiClient.post('/auth/login', { ...input, email: input.email.trim() })).data
+        );
     localStorage.setItem(TOKEN_KEY, result.token);
     saveSession(result.user);
     return result;
@@ -47,12 +50,24 @@ export const authApi = {
   async register(input: RegisterInput): Promise<AuthResponse> {
     const result = API_CONFIG.useMock
       ? await mockApi.register(input)
-      : (await apiClient.post<AuthResponse>('/auth/register', input)).data;
+      : mapAuthResponse(
+          (
+            await apiClient.post('/auth/register', {
+              ...input,
+              name: input.name.trim(),
+              username: input.username.trim(),
+              email: input.email.trim(),
+            })
+          ).data
+        );
     localStorage.setItem(TOKEN_KEY, result.token);
     saveSession(result.user);
     return result;
   },
   me: async (): Promise<User> => {
+    if (!API_CONFIG.useMock && localStorage.getItem(TOKEN_KEY)?.startsWith('mock-jwt-')) {
+      throw { status: 401, message: 'Sign in again to use your account.' };
+    }
     if (API_CONFIG.useMock && !localStorage.getItem(TOKEN_KEY)) {
       // Preserve existing demo sessions created by Hang's login page.
       const session = storageService.getSession();
@@ -67,14 +82,18 @@ export const authApi = {
     }
     const user = API_CONFIG.useMock
       ? await mockApi.me()
-      : (await apiClient.get<User>('/auth/me')).data;
+      : mapUserResponse((await apiClient.get('/auth/me')).data);
     saveSession(user);
     return user;
   },
   forgotPassword: async (email: string): Promise<ForgotPasswordResponse> =>
     API_CONFIG.useMock
       ? mockApi.forgotPassword(email)
-      : (await apiClient.post<ForgotPasswordResponse>('/auth/forgot-password', { email })).data,
+      : (
+          await apiClient.post<ForgotPasswordResponse>('/auth/forgot-password', {
+            email: email.trim(),
+          })
+        ).data,
   resetPasswordState: (token: string) =>
     API_CONFIG.useMock
       ? mockApi.resetPasswordState(token)
@@ -88,8 +107,20 @@ export const authApi = {
     return mockApi.resetPassword(input);
   },
   saveSession,
-  logout: () => {
+  clearSession: () => {
     localStorage.removeItem(TOKEN_KEY);
     storageService.clearSession();
+  },
+  logout: () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    authApi.clearSession();
+    if (!API_CONFIG.useMock && token && !token.startsWith('mock-jwt-')) {
+      // Close the local session immediately, even if the logout endpoint is offline.
+      void apiClient
+        .post('/auth/logout', undefined, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .catch(() => {});
+    }
   },
 };

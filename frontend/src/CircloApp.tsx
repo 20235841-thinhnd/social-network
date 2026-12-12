@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
+import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './user/hooks/useAuth';
 import { isAdmin } from './shared/auth/roles';
@@ -20,6 +20,7 @@ import { SearchPage } from './user/pages/SearchPage';
 import { SettingsPage } from './user/pages/SettingsPage';
 import { NotFoundPage } from './user/pages/NotFoundPage';
 import { SavedPostsPage } from './user/pages/SavedPostsPage';
+import { PostPage } from './user/pages/PostPage';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
@@ -34,13 +35,22 @@ function UserScope() {
 
 function ProtectedRoute() {
   const { isAuthenticated, isBootstrapping } = useAuth();
+  const location = useLocation();
   if (isBootstrapping)
     return (
       <div className="user-app">
         <LoadingState />
       </div>
     );
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+  return isAuthenticated ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to="/login"
+      state={{ from: `${location.pathname}${location.search}${location.hash}` }}
+      replace
+    />
+  );
 }
 
 function AdminRoute() {
@@ -81,6 +91,7 @@ const router = createBrowserRouter([
             Component: UserLayout,
             children: [
               { path: '/', Component: HomePage },
+              { path: '/posts/:id', Component: PostPage },
               { path: '/saved', Component: SavedPostsPage },
               { path: '/profile/edit', Component: EditProfilePage },
               { path: '/profile/:id', Component: ProfilePage },

@@ -24,10 +24,12 @@ interface SocialState {
   likes: Map<string, LikeFields>;
   follows: Map<string, FollowFields>;
   followingCounts: Map<string, number>;
+  commentLikes: Map<string, boolean>;
+  commentEdits: Map<string, { content: string; editedAt: string }>;
 }
 
 const states = new WeakMap<QueryClient, SocialState>();
-const prefixes = ['feed', 'user-posts', 'user', 'users-search', 'connections'] as const;
+const prefixes = ['feed', 'user-posts', 'post', 'user', 'users-search', 'connections'] as const;
 
 function stateFor(client: QueryClient): SocialState {
   let state = states.get(client);
@@ -38,6 +40,8 @@ function stateFor(client: QueryClient): SocialState {
       likes: new Map(),
       follows: new Map(),
       followingCounts: new Map(),
+      commentLikes: new Map(),
+      commentEdits: new Map(),
     };
     states.set(client, state);
   }
@@ -52,6 +56,8 @@ export function resetSocialScope(client: QueryClient) {
   state.likes.clear();
   state.follows.clear();
   state.followingCounts.clear();
+  state.commentLikes.clear();
+  state.commentEdits.clear();
 }
 
 export function captureSocialScope(client: QueryClient): SocialScope {
@@ -60,6 +66,12 @@ export function captureSocialScope(client: QueryClient): SocialScope {
 
 export function isCurrentSocialScope(client: QueryClient, scope: SocialScope): boolean {
   return scope.epoch === stateFor(client).epoch && scope.token === localStorage.getItem(TOKEN_KEY);
+}
+
+export function assertCurrentSocialScope(client: QueryClient, scope: SocialScope) {
+  if (!isCurrentSocialScope(client, scope)) {
+    throw { status: 409, message: 'Your account changed. Please try again.' };
+  }
 }
 
 // Reserve before mutateAsync/onMutate: two mounted copies of one entity share one request.
@@ -139,11 +151,51 @@ function mapPostUsers(post: Post, mapUser: (user: PostAuthor) => PostAuthor): Po
   };
 }
 
-export function projectSocialPost(client: QueryClient, post: Post): Post {
+function projectCommentState(client: QueryClient, comment: Comment): Comment {
+  const state = stateFor(client);
+  const knownLike = state.commentLikes.get(comment.id);
+  const knownEdit = state.commentEdits.get(comment.id);
   return {
-    ...mapPostUsers(post, user => projectSocialUser(client, user)),
+    ...comment,
+    ...(comment.isLiked === undefined && knownLike !== undefined ? { isLiked: knownLike } : {}),
+    ...(!comment.editedAt && knownEdit?.content === comment.content
+      ? { editedAt: knownEdit.editedAt }
+      : {}),
+    replies: comment.replies.map(reply => projectCommentState(client, reply)),
+  };
+}
+
+export function confirmCommentLike(client: QueryClient, id: string, isLiked: boolean) {
+  stateFor(client).commentLikes.set(id, isLiked);
+}
+
+export function confirmCommentEdit(client: QueryClient, comment: Comment) {
+  if (comment.editedAt)
+    stateFor(client).commentEdits.set(comment.id, {
+      content: comment.content,
+      editedAt: comment.editedAt,
+    });
+}
+
+export function projectSocialPost(client: QueryClient, post: Post): Post {
+  const projected = mapPostUsers(post, user => projectSocialUser(client, user));
+  return {
+    ...projected,
+    comments: projected.comments.map(comment => projectCommentState(client, comment)),
     ...stateFor(client).likes.get(post.id),
   };
+}
+
+export function syncProfileCache(client: QueryClient, user: User) {
+  updateCachedUser(client, user.id, cached => ({ ...cached, ...user }));
+  client.setQueryData(['user', user.id], user);
+  updateCachedPosts(client, post =>
+    mapPostUsers(post, author =>
+      author.id === user.id
+        ? { ...author, name: user.name, username: user.username, avatar: user.avatar }
+        : author
+    )
+  );
 }
 
 export function updateCachedPosts(client: QueryClient, mapPost: (post: Post) => Post) {
@@ -153,6 +205,25 @@ export function updateCachedPosts(client: QueryClient, mapPost: (post: Post) => 
       : data
   );
   client.setQueriesData<Post[]>({ queryKey: ['user-posts'] }, data => data?.map(mapPost));
+  client.setQueriesData<Post | null>({ queryKey: ['post'] }, post => (post ? mapPost(post) : post));
+}
+
+export function removeCachedPost(client: QueryClient, id: string) {
+  client.setQueriesData<InfiniteData<Paginated<Post>>>({ queryKey: ['feed'] }, data =>
+    data
+      ? {
+          ...data,
+          pages: data.pages.map(page => ({
+            ...page,
+            data: page.data.filter(post => post.id !== id),
+          })),
+        }
+      : data
+  );
+  client.setQueriesData<Post[]>({ queryKey: ['user-posts'] }, posts =>
+    posts?.filter(post => post.id !== id)
+  );
+  client.setQueryData<Post | null>(['post', id], null);
 }
 
 export function updateCachedUser(client: QueryClient, id: string, update: (user: User) => User) {
@@ -169,10 +240,14 @@ export function updateCachedUser(client: QueryClient, id: string, update: (user:
           }
         : data
   );
-  updateCachedPosts(client, post => mapPostUsers(post, user => isFullUser(user) ? mapUser(user) : user));
+  updateCachedPosts(client, post =>
+    mapPostUsers(post, user => (isFullUser(user) ? mapUser(user) : user))
+  );
 }
 
 export function findCachedPost(client: QueryClient, id: string): Post | undefined {
+  const detail = client.getQueryData<Post | null>(['post', id]);
+  if (detail) return detail;
   for (const [, data] of client.getQueriesData<InfiniteData<Paginated<Post>>>({
     queryKey: ['feed'],
   })) {

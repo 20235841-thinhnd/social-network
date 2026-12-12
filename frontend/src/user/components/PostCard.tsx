@@ -24,6 +24,7 @@ import { ImageWithFallback } from './ImageWithFallback';
 import { useCommentActions } from '../hooks/useCommentActions';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { SharePostDialog } from './SharePostDialog';
+import { COMMENT_CONTENT_LIMIT, POST_CONTENT_LIMIT } from '../constants/content';
 
 const relativeTime = (date: string) => {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
@@ -33,14 +34,20 @@ const relativeTime = (date: string) => {
   return `${Math.floor(minutes / 1440)}d`;
 };
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({
+  post,
+  commentsInitiallyOpen = false,
+}: {
+  post: Post;
+  commentsInitiallyOpen?: boolean;
+}) {
   const { user } = useAuth();
   const actions = usePostActions();
   const removeComment = useDeleteComment();
   const commentActions = useCommentActions();
   const bookmarks = useBookmarks();
   const saved = bookmarks.isSaved(post.id);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(commentsInitiallyOpen);
   const [comment, setComment] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -75,7 +82,7 @@ export function PostCard({ post }: { post: Post }) {
   };
 
   return (
-    <Card className="overflow-hidden" id={`post-${post.id}`}>
+    <Card className="scroll-mt-24 overflow-hidden" id={`post-${post.id}`}>
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Link to={`/profile/${post.author.id}`}>
@@ -89,9 +96,15 @@ export function PostCard({ post }: { post: Post }) {
               {post.author.name}
             </Link>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500">
-              <span>
-                @{post.author.username} · {relativeTime(post.createdAt)}
-              </span>
+              <span className="max-w-full truncate">@{post.author.username}</span>
+              <span aria-hidden="true">·</span>
+              <Link
+                to={`/posts/${post.id}`}
+                aria-label={`Open post by ${post.author.name}`}
+                className="hover:text-violet-700"
+              >
+                <time dateTime={post.createdAt}>{relativeTime(post.createdAt)}</time>
+              </Link>
               <span aria-hidden="true">·</span>
               <PostPrivacyBadge privacy={post.privacy} />
             </p>
@@ -152,7 +165,7 @@ export function PostCard({ post }: { post: Post }) {
             </div>
           )}
         </div>
-        <p className="mt-4 whitespace-pre-wrap text-[15px] leading-6 text-slate-700">
+        <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-6 text-slate-700">
           {post.content}
         </p>
       </div>
@@ -248,6 +261,8 @@ export function PostCard({ post }: { post: Post }) {
             <Avatar src={user?.avatar} name={user?.name ?? 'User'} size="sm" />
             <input
               value={comment}
+              maxLength={COMMENT_CONTENT_LIMIT}
+              aria-label="Write a comment"
               disabled={commentAction.pending}
               onChange={e => setComment(e.target.value)}
               placeholder="Write a comment…"
@@ -275,6 +290,7 @@ export function PostCard({ post }: { post: Post }) {
         />
         <textarea
           aria-label="Post content"
+          maxLength={POST_CONTENT_LIMIT}
           autoFocus
           value={editText}
           onChange={e => setEditText(e.target.value)}

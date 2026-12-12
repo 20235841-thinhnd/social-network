@@ -5,6 +5,8 @@ import { updateCommentTree } from '../utils/comments';
 import { useAuth } from './useAuth';
 import {
   cancelSocialReads,
+  confirmCommentEdit,
+  confirmCommentLike,
   captureSocialScope,
   isCurrentSocialScope,
   shareSocialRequest,
@@ -13,7 +15,7 @@ import {
 } from './socialCache';
 
 type Variables = { id: string; actorId: string; scope: SocialScope } & (
-  { kind: 'like'; isLiked: boolean } | { kind: 'edit'; content: string }
+  { kind: 'like'; isLiked?: boolean } | { kind: 'edit'; content: string }
 );
 
 export function useCommentActions() {
@@ -37,6 +39,9 @@ export function useCommentActions() {
       if (!isCurrentSocialScope(client, variables.scope)) return;
       await cancelSocialReads(client);
       if (!isCurrentSocialScope(client, variables.scope)) return;
+      if (variables.kind === 'like')
+        confirmCommentLike(client, variables.id, (result as CommentLikeResult).isLiked);
+      else confirmCommentEdit(client, result as Comment);
       updateCachedPosts(client, post => {
         const comments = updateCommentTree(post.comments, variables.id, comment => {
           if (variables.kind === 'like') {
@@ -52,7 +57,8 @@ export function useCommentActions() {
   });
   const run = (
     action:
-      { kind: 'like'; id: string; isLiked: boolean } | { kind: 'edit'; id: string; content: string }
+      | { kind: 'like'; id: string; isLiked?: boolean }
+      | { kind: 'edit'; id: string; content: string }
   ) => {
     if (!user) return Promise.reject({ status: 401, message: 'Sign in before trying again.' });
     const variables: Variables = { ...action, actorId: user.id, scope: captureSocialScope(client) };
@@ -61,7 +67,7 @@ export function useCommentActions() {
     );
   };
   return {
-    like: (id: string, isLiked: boolean) => run({ kind: 'like', id, isLiked }),
+    like: (id: string, isLiked?: boolean) => run({ kind: 'like', id, isLiked }),
     edit: (id: string, content: string) => run({ kind: 'edit', id, content }),
     isPending: (id: string) =>
       pending.some(variables => variables?.id === id && variables.actorId === user?.id),

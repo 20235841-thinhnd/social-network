@@ -4,12 +4,13 @@ import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useAuth } from '../hooks/useAuth';
 import type { Comment } from '../types';
 import { Avatar, Button, ErrorNotice, Modal } from './ui';
+import { COMMENT_CONTENT_LIMIT, MAX_COMMENT_DEPTH } from '../constants/content';
 
 interface CommentItemProps {
   comment: Comment;
   onReply: (id: string, content: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<unknown>;
-  onLike: (id: string, isLiked: boolean) => Promise<unknown>;
+  onLike: (id: string, isLiked?: boolean) => Promise<unknown>;
   onEdit: (id: string, content: string) => Promise<unknown>;
   isDeleting?: (id: string) => boolean;
 }
@@ -59,7 +60,8 @@ function CommentNode({
   isDeleting,
   guard,
   ancestorDeleting = false,
-}: CommentItemProps & { guard: CommentTreeGuard; ancestorDeleting?: boolean }) {
+  depth = 0,
+}: CommentItemProps & { guard: CommentTreeGuard; ancestorDeleting?: boolean; depth?: number }) {
   const { user } = useAuth();
   const [replying, setReplying] = useState(false);
   const [text, setText] = useState('');
@@ -85,7 +87,7 @@ function CommentNode({
     if (busy || !guard.begin('like')) return;
     try {
       await likeAction.run(
-        () => onLike(comment.id, !comment.isLiked),
+        () => onLike(comment.id, comment.isLiked === undefined ? undefined : !comment.isLiked),
         'Could not update this like. Please try again.'
       );
     } finally {
@@ -105,7 +107,14 @@ function CommentNode({
     }
   };
   const sendReply = async () => {
-    if (!text.trim() || deleting || deleteOpen || replyAction.isRunning() || !guard.begin('reply'))
+    if (
+      !text.trim() ||
+      depth >= MAX_COMMENT_DEPTH ||
+      deleting ||
+      deleteOpen ||
+      replyAction.isRunning() ||
+      !guard.begin('reply')
+    )
       return;
     try {
       const sent = await replyAction.run(
@@ -145,8 +154,12 @@ function CommentNode({
       <Avatar src={comment.author.avatar} name={comment.author.name} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="rounded-xl bg-slate-50 px-3 py-2">
-          <span className="text-sm font-bold text-slate-800">{comment.author.name}</span>
-          <p className="mt-0.5 text-sm leading-5 text-slate-600">{comment.content}</p>
+          <span className="break-words text-sm font-bold text-slate-800">
+            {comment.author.name}
+          </span>
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-5 text-slate-600">
+            {comment.content}
+          </p>
           {comment.editedAt && (
             <span className="mt-1 block text-[10px] text-slate-400">Edited</span>
           )}
@@ -154,8 +167,14 @@ function CommentNode({
         <div className="mt-1 flex flex-wrap gap-2">
           <button
             type="button"
-            aria-label={comment.isLiked ? 'Unlike comment' : 'Like comment'}
-            aria-pressed={Boolean(comment.isLiked)}
+            aria-label={
+              comment.isLiked === undefined
+                ? 'Toggle comment like'
+                : comment.isLiked
+                  ? 'Unlike comment'
+                  : 'Like comment'
+            }
+            aria-pressed={comment.isLiked === undefined ? 'mixed' : comment.isLiked}
             aria-busy={likeAction.pending || undefined}
             disabled={busy}
             onClick={() => void toggleLike()}
@@ -165,7 +184,7 @@ function CommentNode({
               className={`size-3 ${comment.isLiked ? 'fill-current' : ''}`}
               aria-hidden="true"
             />
-            {comment.isLiked ? 'Liked' : 'Like'}
+            {comment.isLiked === undefined ? 'Like / Unlike' : comment.isLiked ? 'Liked' : 'Like'}
             <span>{(comment.likesCount ?? 0).toLocaleString()}</span>
           </button>
           <button
@@ -173,8 +192,13 @@ function CommentNode({
             onClick={() => {
               if (!guard.isRunning() && !deleting) setReplying(!replying);
             }}
-            disabled={busy}
+            disabled={busy || depth >= MAX_COMMENT_DEPTH}
             aria-expanded={replying}
+            title={
+              depth >= MAX_COMMENT_DEPTH
+                ? 'This thread has reached its maximum reply depth.'
+                : undefined
+            }
             className="inline-flex items-center gap-1 px-2 text-xs font-semibold text-slate-500 hover:text-violet-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Reply className="size-3" />
@@ -225,6 +249,7 @@ function CommentNode({
           >
             <input
               value={text}
+              maxLength={COMMENT_CONTENT_LIMIT}
               disabled={busy}
               onChange={e => setText(e.target.value)}
               aria-label={`Write a reply to ${comment.author.name}`}
@@ -255,6 +280,7 @@ function CommentNode({
               isDeleting={isDeleting}
               guard={guard}
               ancestorDeleting={deleting}
+              depth={depth + 1}
             />
           </div>
         ))}
@@ -273,6 +299,7 @@ function CommentNode({
             <label className="block text-sm font-semibold text-slate-700">
               Your comment
               <textarea
+                maxLength={COMMENT_CONTENT_LIMIT}
                 autoFocus
                 value={editText}
                 disabled={busy || editAction.pending}
