@@ -5,7 +5,12 @@ import { AuthProvider, useAuth } from './user/hooks/useAuth';
 import { isAdmin } from './shared/auth/roles';
 import { LoadingState } from './user/components/ui';
 import { UserLayout } from './user/layouts/UserLayout';
-import { ForgotPasswordPage, LoginPage, RegisterPage } from './user/pages/AuthPages';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  ResetPasswordPage,
+} from './user/pages/AuthPages';
 import { HomePage } from './user/pages/HomePage';
 import { ConnectionsPage } from './user/pages/ConnectionsPage';
 import { MessagesPage } from './user/pages/MessagesPage';
@@ -14,6 +19,7 @@ import { EditProfilePage, ProfilePage } from './user/pages/ProfilePages';
 import { SearchPage } from './user/pages/SearchPage';
 import { SettingsPage } from './user/pages/SettingsPage';
 import { NotFoundPage } from './user/pages/NotFoundPage';
+import { SavedPostsPage } from './user/pages/SavedPostsPage';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
@@ -61,6 +67,7 @@ const router = createBrowserRouter([
       { path: '/login', Component: LoginPage },
       { path: '/register', Component: RegisterPage },
       { path: '/forgot-password', Component: ForgotPasswordPage },
+      { path: '/reset-password', Component: ResetPasswordPage },
     ],
   },
   {
@@ -74,6 +81,7 @@ const router = createBrowserRouter([
             Component: UserLayout,
             children: [
               { path: '/', Component: HomePage },
+              { path: '/saved', Component: SavedPostsPage },
               { path: '/profile/edit', Component: EditProfilePage },
               { path: '/profile/:id', Component: ProfilePage },
               { path: '/profile/:id/followers', element: <ConnectionsPage type="followers" /> },

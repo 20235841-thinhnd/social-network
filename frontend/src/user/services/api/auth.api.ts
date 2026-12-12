@@ -1,5 +1,12 @@
 import { API_CONFIG, TOKEN_KEY } from '../../constants/config';
-import type { AuthResponse, LoginInput, RegisterInput, User } from '../../types';
+import type {
+  AuthResponse,
+  ForgotPasswordResponse,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  User,
+} from '../../types';
 import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
 import { storageService } from '../../../shared/services/storageService';
@@ -64,10 +71,22 @@ export const authApi = {
     saveSession(user);
     return user;
   },
-  forgotPassword: async (email: string) =>
+  forgotPassword: async (email: string): Promise<ForgotPasswordResponse> =>
     API_CONFIG.useMock
       ? mockApi.forgotPassword(email)
-      : (await apiClient.post('/auth/forgot-password', { email })).data,
+      : (await apiClient.post<ForgotPasswordResponse>('/auth/forgot-password', { email })).data,
+  resetPasswordState: (token: string) =>
+    API_CONFIG.useMock
+      ? mockApi.resetPasswordState(token)
+      : { state: 'unavailable' as const, expiresAt: undefined },
+  resetPassword: async (input: ResetPasswordInput) => {
+    if (!API_CONFIG.useMock)
+      throw {
+        status: 400,
+        message: 'Password reset is not available yet. Please try again later.',
+      };
+    return mockApi.resetPassword(input);
+  },
   saveSession,
   logout: () => {
     localStorage.removeItem(TOKEN_KEY);

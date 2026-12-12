@@ -14,7 +14,7 @@ import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
 import { usersApi } from '../services/api/users.api';
 import { authApi } from '../services/api/auth.api';
-import type { Paginated, Post, UpdateProfileInput, User } from '../types';
+import type { Paginated, Post, PostPrivacy, UpdateProfileInput, User } from '../types';
 import { assertPageProgress, nextPageParam } from '../utils/pagination';
 import { projectSocialPost, projectSocialUser } from './socialCache';
 import { useFollowMutation, useLikeMutation } from './useSocialMutations';
@@ -55,8 +55,15 @@ export function usePostActions() {
       onSuccess: refresh,
     }),
     update: useMutation({
-      mutationFn: ({ id, content }: { id: string; content: string }) =>
-        postsApi.updatePost(id, content),
+      mutationFn: ({
+        id,
+        content,
+        privacy,
+      }: {
+        id: string;
+        content: string;
+        privacy?: PostPrivacy;
+      }) => postsApi.updatePost(id, content, privacy),
       onSuccess: refresh,
     }),
     remove: useMutation({

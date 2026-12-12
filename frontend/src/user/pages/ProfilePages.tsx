@@ -23,6 +23,7 @@ import { asApiError, getErrorMessage } from '../services/api/apiClient';
 import { formatImageSize, prepareImageValue } from '../services/media/images';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
 import { uniqueItems } from '../utils/pagination';
+import { ImageWithFallback } from '../components/ImageWithFallback';
 
 export function ProfilePage() {
   const { user: me } = useAuth();
@@ -77,7 +78,7 @@ export function ProfilePage() {
       <Card className="overflow-hidden">
         <div className="h-44 bg-gradient-to-br from-violet-500 to-fuchsia-500 sm:h-60">
           {user.cover && (
-            <img
+            <ImageWithFallback
               src={user.cover}
               alt={`${user.name}'s cover`}
               className="h-full w-full object-cover"
@@ -308,7 +309,7 @@ export function EditProfilePage() {
       <Card className="overflow-hidden">
         <div className="relative h-40 bg-gradient-to-br from-violet-500 to-fuchsia-500">
           {cover.previewUrl && (
-            <img
+            <ImageWithFallback
               src={cover.previewUrl}
               alt="Cover preview"
               className="h-full w-full object-cover"

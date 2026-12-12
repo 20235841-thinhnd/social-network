@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bookmark,
   ChevronDown,
   Home,
   LogOut,
@@ -17,12 +18,14 @@ import { useAuth } from '../hooks/useAuth';
 import { useUnreadNotificationCount } from '../hooks/useSocialQueries';
 import { Avatar, Button } from '../components/ui';
 import { NotificationBell } from '../components/notifications/NotificationBell';
+import { BookmarksProvider } from '../hooks/useBookmarks';
 
 const navItems = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/messages', label: 'Messages', icon: MessageCircle },
+  { to: '/saved', label: 'Saved posts', icon: Bookmark },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -183,7 +186,9 @@ export function UserLayout() {
         </aside>
         <main className="min-w-0 flex-1 lg:ml-64">
           <div className="mx-auto max-w-4xl p-4 sm:p-6 lg:p-8">
-            <Outlet />
+            <BookmarksProvider key={user?.id ?? 'guest'}>
+              <Outlet />
+            </BookmarksProvider>
           </div>
         </main>
       </div>

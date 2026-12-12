@@ -8,14 +8,17 @@ import {
   Mail,
   UserRound,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Button, ErrorNotice, Input, LoadingState } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useForgotPassword } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { asApiError } from '../services/api/apiClient';
 import { landingPage } from '../../shared/auth/roles';
+import { API_CONFIG } from '../constants/config';
+import { authApi } from '../services/api/auth.api';
+import type { ForgotPasswordResponse } from '../types';
 
 function AuthShell({
   eyebrow,
@@ -92,7 +95,7 @@ export function LoginPage() {
     <AuthShell
       eyebrow="Welcome back"
       title="Sign in to your circle"
-      description="In demo mode, use any email address and non-empty password."
+      description="Sign in with your email address and password."
     >
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-semibold text-slate-700">
@@ -242,35 +245,61 @@ export function RegisterPage() {
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [recovery, setRecovery] = useState<ForgotPasswordResponse | null>(null);
   const reset = useForgotPassword();
   const action = useAsyncAction();
   const busy = action.pending || reset.isPending;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const succeeded = await action.run(
-      () => reset.mutateAsync(email),
-      'Could not send the password reset link. Please try again.'
-    );
+    const succeeded = await action.run(async () => {
+      setRecovery(await reset.mutateAsync(email));
+    }, 'Could not send the password reset link. Please try again.');
     if (succeeded) setSent(true);
   };
   return (
     <AuthShell
       eyebrow="Account recovery"
-      title={sent ? 'Check your inbox' : 'Reset your password'}
+      title={
+        sent
+          ? API_CONFIG.useMock
+            ? recovery?.resetToken
+              ? 'Your reset link is ready'
+              : 'Request received'
+            : 'Check your inbox'
+          : 'Reset your password'
+      }
       description={
         sent
-          ? `We sent password reset instructions to ${email}.`
-          : 'Enter your email and we’ll send you instructions to get back in.'
+          ? API_CONFIG.useMock
+            ? 'Demo mode does not send email. A reset link is shown here for a matching account.'
+            : `We sent password reset instructions to ${email}.`
+          : API_CONFIG.useMock
+            ? 'Enter a demo account email or an account you created in this browser.'
+            : 'Enter your email and we’ll send you instructions to get back in.'
       }
     >
       {sent ? (
         <div className="text-center">
           <CheckCircle2 className="mx-auto size-14 text-emerald-500" />
+          {recovery?.resetToken && (
+            <div className="mt-6">
+              <Link
+                to={`/reset-password?token=${encodeURIComponent(recovery.resetToken)}`}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
+              >
+                Choose a new password <ArrowRight className="size-4" />
+              </Link>
+              <p className="mt-2 text-xs text-slate-500">
+                This link expires in 15 minutes and can be used once.
+              </p>
+            </div>
+          )}
           <Button
             variant="secondary"
             className="mt-8 w-full"
             onClick={() => {
               action.clearError();
+              setRecovery(null);
               setSent(false);
             }}
           >
@@ -302,6 +331,157 @@ export function ForgotPasswordPage() {
       <Link
         to="/login"
         className="mt-6 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500 hover:text-violet-600"
+      >
+        <ArrowLeft className="size-4" />
+        Back to sign in
+      </Link>
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get('token')?.trim() ?? '';
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [validationError, setValidationError] = useState('');
+  const [succeeded, setSucceeded] = useState(false);
+  const [, updateClock] = useState(0);
+  const action = useAsyncAction();
+  const status = authApi.resetPasswordState(token);
+  useEffect(() => {
+    setPassword('');
+    setConfirmation('');
+    setSucceeded(false);
+    setValidationError('');
+    action.clearError();
+  }, [token, action.clearError]);
+  useEffect(() => {
+    if (!status.expiresAt) return;
+    const timer = window.setTimeout(
+      () => updateClock(value => value + 1),
+      Math.max(0, status.expiresAt - Date.now() + 25)
+    );
+    return () => window.clearTimeout(timer);
+  }, [token, status.expiresAt]);
+
+  const errors = {
+    missing: 'This link is missing a reset token. Request a new password reset link.',
+    invalid: 'This reset link is not valid in this browser. Request a new link.',
+    expired: 'This reset link has expired. Request a new link to continue.',
+    used: 'This reset link has already been used. Sign in or request a new link.',
+    unavailable: 'Password reset is not available yet. Please try again later.',
+    valid: '',
+  };
+  const clearErrors = () => {
+    setValidationError('');
+    action.clearError();
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (action.isRunning() || succeeded || status.state !== 'valid') return;
+    if (password.length < 6) {
+      setValidationError('Use a password with at least 6 characters.');
+      return;
+    }
+    if (password !== confirmation) {
+      setValidationError('The passwords do not match. Please enter them again.');
+      return;
+    }
+    setValidationError('');
+    const saved = await action.run(
+      () => authApi.resetPassword({ token, password }),
+      'Could not update your password. Please try again.'
+    );
+    if (saved) {
+      setPassword('');
+      setConfirmation('');
+      setSucceeded(true);
+    }
+  };
+  return (
+    <AuthShell
+      eyebrow="Account recovery"
+      title={succeeded ? 'Password updated' : 'Choose a new password'}
+      description={
+        succeeded
+          ? 'You can now sign in with your new password.'
+          : 'Choose a password with at least 6 characters.'
+      }
+    >
+      {succeeded ? (
+        <div
+          className="rounded-xl bg-emerald-50 p-5 text-center text-sm text-emerald-800"
+          role="status"
+        >
+          <CheckCircle2 className="mx-auto mb-3 size-12" />
+          Your password has been updated successfully.
+        </div>
+      ) : status.state !== 'valid' ? (
+        <div>
+          <ErrorNotice message={errors[status.state]} />
+          <Link
+            to="/forgot-password"
+            className="mt-5 inline-flex font-semibold text-violet-600 hover:text-violet-700"
+          >
+            Request a new reset link
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm font-semibold text-slate-700">
+            New password
+            <Input
+              autoComplete="new-password"
+              type={visible ? 'text' : 'password'}
+              value={password}
+              minLength={6}
+              required
+              disabled={action.pending}
+              onChange={event => {
+                setPassword(event.target.value);
+                clearErrors();
+              }}
+              className="mt-1.5"
+            />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">
+            Confirm new password
+            <Input
+              autoComplete="new-password"
+              type={visible ? 'text' : 'password'}
+              value={confirmation}
+              minLength={6}
+              required
+              disabled={action.pending}
+              onChange={event => {
+                setConfirmation(event.target.value);
+                clearErrors();
+              }}
+              className="mt-1.5"
+              aria-invalid={validationError ? true : undefined}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={action.pending}
+            aria-pressed={visible}
+            onClick={() => setVisible(value => !value)}
+            className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-violet-600"
+          >
+            {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {visible ? 'Hide passwords' : 'Show passwords'}
+          </button>
+          <ErrorNotice message={validationError || action.error} />
+          <Button type="submit" loading={action.pending} className="w-full">
+            Update password <ArrowRight className="size-4" />
+          </Button>
+        </form>
+      )}
+      <Link
+        to="/login"
+        className="mt-6 flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-violet-600 hover:text-violet-700"
       >
         <ArrowLeft className="size-4" />
         Back to sign in

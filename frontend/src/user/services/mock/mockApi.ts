@@ -10,12 +10,21 @@ import type {
   UpdateProfileInput,
   User,
   ReportPostInput,
+  PostPrivacy,
+  ResetPasswordInput,
 } from '../../types';
 import { TOKEN_KEY } from '../../constants/config';
 import { createSocialState } from './socialState';
 import { saveMockPostReport } from './reportsStore';
-import { removeCommentTree } from '../../utils/comments';
+import { findComment, removeCommentTree } from '../../utils/comments';
 import { MAX_REPORT_REASON_LENGTH } from '../../constants/reportReasons';
+import { mockCommentLikeState, setMockCommentLike } from './commentLikes';
+import {
+  createMockReset,
+  matchesMockPassword,
+  mockResetState,
+  resetMockPassword,
+} from './passwordReset';
 
 const PROFILES_KEY = 'circlo_mock_profiles';
 const adminAccount: User = {
@@ -65,22 +74,37 @@ const projectUser = <T extends Pick<User, 'id'>>(user: T, viewerId: string): T =
 });
 const projectComment = (comment: Comment, viewerId: string): Comment => ({
   ...comment,
+  ...mockCommentLikeState(comment.id, viewerId),
   author: projectUser(comment.author, viewerId),
   replies: comment.replies.map(reply => projectComment(reply, viewerId)),
 });
 const projectPost = (post: Post, viewerId: string): Post => ({
   ...post,
+  privacy: post.privacy ?? 'PUBLIC',
   author: projectUser(post.author, viewerId),
   ...social.postState(post.id, viewerId),
   comments: post.comments.map(comment => projectComment(comment, viewerId)),
 });
-const findComment = (comments: Comment[], id: string): Comment | undefined => {
-  for (const comment of comments) {
-    if (comment.id === id) return comment;
-    const reply = findComment(comment.replies, id);
-    if (reply) return reply;
-  }
+const privacyValue = (privacy: PostPrivacy | undefined): PostPrivacy => {
+  if (privacy === undefined) return 'PUBLIC';
+  if (!['PUBLIC', 'FRIENDS', 'PRIVATE'].includes(privacy)) fail('Choose a valid post audience.');
+  return privacy;
 };
+const canViewPost = (post: Post, viewerId: string): boolean => {
+  if (post.author.id === viewerId) return true;
+  const privacy = post.privacy ?? 'PUBLIC';
+  return (
+    privacy === 'PUBLIC' ||
+    (privacy === 'FRIENDS' &&
+      social.userState(post.author.id, viewerId).isFollowing &&
+      social.userState(viewerId, post.author.id).isFollowing)
+  );
+};
+const visiblePost = (id: string, viewerId: string): Post =>
+  posts.find(post => post.id === id && canViewPost(post, viewerId)) ?? fail('Post not found.', 404);
+const commentPost = (id: string, viewerId: string): Post =>
+  posts.find(post => canViewPost(post, viewerId) && Boolean(findComment(post.comments, id))) ??
+  fail('Comment not found.', 404);
 
 export const mockApi = {
   async login(input: LoginInput): Promise<AuthResponse> {
@@ -93,6 +117,8 @@ export const mockApi = {
       email === adminAccount.email
         ? adminAccount
         : (users.find(item => item.email.toLowerCase() === email) ?? findUser('u1')!);
+    if (user !== adminAccount && !(await matchesMockPassword(user.id, input.password)))
+      fail('Email or password is incorrect', 401);
     currentUserId = user.id;
     return wait({ token: `mock-jwt-${user.id}`, user: projectUser(user, user.id) });
   },
@@ -124,12 +150,24 @@ export const mockApi = {
     const user = findUser(currentUserId) ?? fail('Your session has expired', 401);
     return wait(projectUser(user, currentUserId));
   },
-  forgotPassword: (email: string) => wait({ message: `Reset instructions prepared for ${email}` }),
+  forgotPassword: (email: string) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const account =
+      normalizedEmail === 'user@circlo.vn'
+        ? findUser('u1')
+        : users.find(user => user.email.toLowerCase() === normalizedEmail);
+    return wait(createMockReset(account?.id));
+  },
+  resetPasswordState: mockResetState,
+  resetPassword: async ({ token, password }: ResetPasswordInput) =>
+    wait(await resetMockPassword(token, password)),
   async feed(page: number, limit: number): Promise<Paginated<Post>> {
     const viewerId = currentUserId;
-    const sorted = [...posts].sort(
-      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id)
-    );
+    const sorted = posts
+      .filter(post => canViewPost(post, viewerId))
+      .sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id)
+      );
     const start = (page - 1) * limit;
     return wait({
       data: sorted.slice(start, start + limit).map(post => projectPost(post, viewerId)),
@@ -137,10 +175,13 @@ export const mockApi = {
     });
   },
   async createPost(input: CreatePostInput) {
+    const viewer = requireViewer();
+    if (!input.content.trim() && !input.image) fail('Write something or choose an image.');
     const post: Post = {
       id: `p${Date.now()}`,
-      author: findUser(currentUserId) ?? users[0],
+      author: viewer,
       content: input.content,
+      privacy: privacyValue(input.privacy),
       image: input.image,
       createdAt: new Date().toISOString(),
       likesCount: 0,
@@ -149,32 +190,42 @@ export const mockApi = {
       comments: [],
     };
     posts.unshift(post);
-    return wait(projectPost(post, currentUserId));
+    return wait(projectPost(post, viewer.id));
   },
-  async updatePost(id: string, content: string) {
-    const post = posts.find(p => p.id === id) ?? fail('Post not found', 404);
+  async updatePost(id: string, content: string, privacy?: PostPrivacy) {
+    const viewer = requireViewer();
+    const post = visiblePost(id, viewer.id);
+    if (post.author.id !== viewer.id) fail('You can only edit your own posts.', 403);
+    if (!content.trim() && !post.image && !post.video) fail('A post cannot be empty.');
+    const audience = privacyValue(privacy ?? post.privacy);
     post.content = content;
-    return wait(projectPost(post, currentUserId));
+    post.privacy = audience;
+    return wait(projectPost(post, viewer.id));
   },
   async deletePost(id: string) {
+    const viewer = requireViewer();
+    const post = visiblePost(id, viewer.id);
+    if (post.author.id !== viewer.id) fail('You can only delete your own posts.', 403);
     const index = posts.findIndex(p => p.id === id);
     if (index < 0) fail('Post not found', 404);
     posts.splice(index, 1);
     return wait({ success: true });
   },
   async toggleLike(id: string) {
-    const post = posts.find(p => p.id === id) ?? fail('Post not found', 404);
-    const viewerId = currentUserId;
+    const viewerId = requireViewer().id;
+    const post = visiblePost(id, viewerId);
     social.toggleLike(id, viewerId);
     return wait(projectPost(post, viewerId));
   },
   async comment(postId: string, content: string, parentId?: string) {
-    const post = posts.find(p => p.id === postId) ?? fail('Post not found', 404);
+    const viewer = requireViewer();
+    const post = visiblePost(postId, viewer.id);
+    if (!content.trim()) fail('A comment cannot be empty.');
     const comment = {
       id: `c${Date.now()}`,
       postId,
-      author: findUser(currentUserId) ?? users[0],
-      content,
+      author: viewer,
+      content: content.trim(),
       createdAt: new Date().toISOString(),
       replies: [],
     };
@@ -183,13 +234,27 @@ export const mockApi = {
       parent.replies.push(comment);
     } else post.comments.push(comment);
     post.commentsCount += 1;
-    return wait(projectComment(comment, currentUserId));
+    return wait(projectComment(comment, viewer.id));
+  },
+  async updateComment(id: string, content: string) {
+    const viewer = requireViewer();
+    const post = commentPost(id, viewer.id);
+    const comment = findComment(post.comments, id)!;
+    if (comment.author.id !== viewer.id) fail('You can only edit your own comments.', 403);
+    if (!content.trim()) fail('A comment cannot be empty.');
+    comment.content = content.trim();
+    comment.editedAt = new Date().toISOString();
+    return wait(projectComment(comment, viewer.id));
+  },
+  async likeComment(id: string, isLiked: boolean) {
+    const viewer = requireViewer();
+    commentPost(id, viewer.id);
+    if (typeof isLiked !== 'boolean') fail('Choose a valid like state.');
+    return wait(setMockCommentLike(id, viewer.id, isLiked));
   },
   async deleteComment(id: string) {
     const viewer = requireViewer();
-    const post =
-      posts.find(post => Boolean(findComment(post.comments, id))) ??
-      fail('Comment not found.', 404);
+    const post = commentPost(id, viewer.id);
     const comment = findComment(post.comments, id)!;
     if (comment.author.id !== viewer.id) fail('You can only delete your own comments.', 403);
     const removed = removeCommentTree(post.comments, id);
@@ -201,9 +266,7 @@ export const mockApi = {
     const viewer = requireViewer();
     if (input.type !== 'POST' || typeof input.targetId !== 'string' || !input.targetId)
       fail('Choose a post to report.', 400);
-    const post =
-      posts.find(post => post.id === input.targetId) ??
-      fail('This post is no longer available.', 404);
+    const post = visiblePost(input.targetId, viewer.id);
     if (post.author.id === viewer.id) fail('You cannot report your own post.', 400);
     if (
       typeof input.reason !== 'string' ||
@@ -242,8 +305,11 @@ export const mockApi = {
     return wait(projectUser(user, currentUserId));
   },
   async userPosts(id: string) {
+    const owner = findUser(id) ?? users.find(user => user.username === id);
     return wait(
-      posts.filter(p => p.author.id === id).map(post => projectPost(post, currentUserId))
+      posts
+        .filter(post => post.author.id === owner?.id && canViewPost(post, currentUserId))
+        .map(post => projectPost(post, currentUserId))
     );
   },
   async searchUsers(query: string) {

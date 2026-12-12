@@ -1,5 +1,5 @@
 import { API_CONFIG } from '../../constants/config';
-import type { CreatePostInput, Paginated, Post } from '../../types';
+import type { CreatePostInput, Paginated, Post, PostPrivacy } from '../../types';
 import { normalizePage } from '../../utils/pagination';
 import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
@@ -13,10 +13,10 @@ export const postsApi = {
   },
   createPost: async (input: CreatePostInput): Promise<Post> =>
     API_CONFIG.useMock ? mockApi.createPost(input) : (await apiClient.post('/posts', input)).data,
-  updatePost: async (id: string, content: string): Promise<Post> =>
+  updatePost: async (id: string, content: string, privacy?: PostPrivacy): Promise<Post> =>
     API_CONFIG.useMock
-      ? mockApi.updatePost(id, content)
-      : (await apiClient.patch(`/posts/${id}`, { content })).data,
+      ? mockApi.updatePost(id, content, privacy)
+      : (await apiClient.patch(`/posts/${id}`, { content, ...(privacy ? { privacy } : {}) })).data,
   deletePost: async (id: string) =>
     API_CONFIG.useMock ? mockApi.deletePost(id) : (await apiClient.delete(`/posts/${id}`)).data,
   getUserPosts: async (id: string): Promise<Post[]> =>
