@@ -122,3 +122,21 @@ Feed gồm bài của chính mình và bài xem được từ những người �
 Điền ba biến `CLOUDINARY_*` trong `.env.local` để bật upload. Gửi multipart với `file` và `purpose`. Dùng `mediaId` trong `POST /api/posts` khi `purpose=POST`, hoặc dùng `secure_url` trong `PATCH /api/users/me` ở trường `avatar` hay `cover`. Ảnh JPEG, PNG, WebP, GIF có giới hạn 5 MiB. Video MP4 và WebM có giới hạn 25 MiB và dành cho bài viết. URL có chữ ký của media bài viết có hiệu lực 5 phút. Nền tảng triển khai cần cho phép request multipart cỡ tương ứng.
 
 Để FE gọi backend, đặt `VITE_USE_MOCK_API=false` và `VITE_API_BASE_URL=http://localhost:5000/api` trong `frontend/.env.local`. Các màn hình phụ thuộc API follow, chat, notifications hoặc báo cáo cần backend tương ứng để chạy đầy đủ.
+
+## BE 3 — Social Graph, Notifications, Direct Messaging & Realtime Gateway (Socket.io + Redis)
+
+Server khởi chạy bằng custom HTTP server (`server.ts`) gắn cả **Next.js App Router** và **Socket.io Gateway** trên cùng cổng `PORT` (mặc định `5000`, path `/socket.io`). Nếu điền `REDIS_URL` trong `.env.local`, hệ thống tự động kích hoạt `@socket.io/redis-adapter`, lưu trạng thái Online Presence và JWT Logout Blacklist trên Redis (nếu không cấu hình hoặc Redis chưa chạy sẽ tự động fallback sang bộ nhớ in-memory).
+
+| Nhóm | REST API |
+| --- | --- |
+| Social Graph (Follows) | `POST /api/users/{id}/follow`, `GET /api/users/{id}/followers`, `GET /api/users/{id}/following` |
+| Notifications | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/{id}/read`, `PATCH /api/notifications/read-all` |
+| Direct Messaging | `GET/POST /api/conversations`, `GET/POST /api/conversations/{id}/messages` |
+| Realtime Presence | `GET /api/presence?userIds=id1,id2` |
+
+### Socket.io Gateway (`ws://localhost:5000/socket.io`)
+
+- **Xác thực JWT**: truyền token qua `auth: { token }`, header `Authorization: Bearer <token>` hoặc query `?token=...`.
+- **Rooms**: `user_{userId}` (thông báo cá nhân & tin nhắn mới), `conversation_{conversationId}` (phòng chat).
+- **Client → Server events**: `conversation:join`, `conversation:leave`, `message:send`, `message:read`, `user:typing` (`typing:start`, `typing:stop`), `presence:check`.
+- **Server → Client events**: `message:new`, `message:received`, `message:read`, `notification:new`, `user:typing`, `user:status`, `user:online`, `user:offline`, `presence:online_users`.
