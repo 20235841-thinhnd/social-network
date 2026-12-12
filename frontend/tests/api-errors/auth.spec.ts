@@ -1,5 +1,31 @@
 import { deferred, expect, test } from './fixtures';
 
+test('logout keeps the previous token when another account signs in immediately', async ({
+  page,
+  api,
+}) => {
+  let authorization = '';
+  api.handlers.set('POST /auth/logout', route => {
+    authorization = route.request().headers().authorization ?? '';
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your feed' })).toBeVisible();
+  await page.evaluate(async () => {
+    const loadClient = new Function('return import("/src/user/services/api/apiClient.ts")');
+    const { apiClient } = await loadClient();
+    const logout = apiClient.post('/auth/logout', undefined, {
+      headers: { Authorization: 'Bearer old-account-token' },
+    });
+    localStorage.setItem('circlo_auth_token', 'new-account-token');
+    await logout;
+  });
+  expect(authorization).toBe('Bearer old-account-token');
+  expect(await page.evaluate(() => localStorage.getItem('circlo_auth_token'))).toBe(
+    'new-account-token'
+  );
+});
+
 test('sign in failure keeps credentials and a retry restores the user session', async ({
   page,
   api,

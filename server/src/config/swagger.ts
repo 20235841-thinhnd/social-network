@@ -617,6 +617,22 @@ export const swaggerDocument = {
         responses: { 200: { description: 'Tin nhắn đã gửi' } },
       },
     },
+    '/api/presence': {
+      get: {
+        tags: ['Realtime Presence'],
+        summary: 'Kiểm tra trạng thái online/offline của người dùng (Redis Presence)',
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          {
+            name: 'userIds',
+            in: 'query',
+            description: 'Danh sách userId cách nhau bởi dấu phẩy (bỏ trống để lấy tất cả user đang online)',
+            schema: { type: 'string', example: '67469a473...,67469a474...' },
+          },
+        ],
+        responses: { 200: { description: 'Trạng thái online và thời điểm hoạt động gần nhất' } },
+      },
+    },
     ...adminPaths,
   },
 };

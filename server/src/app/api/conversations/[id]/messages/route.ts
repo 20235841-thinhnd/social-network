@@ -4,6 +4,7 @@ import { requireAuth } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { Conversation } from '@/models/Conversation';
 import { Message } from '@/models/Message';
+import { emitMessagesRead, emitNewMessage } from '@/realtime/emitter';
 
 export async function GET(
   req: NextRequest,
@@ -40,7 +41,7 @@ export async function GET(
     }
 
     // Mark unread messages as read by adding current user to readBy
-    await Message.updateMany(
+    const updateRes = await Message.updateMany(
       {
         conversationId: conversation._id,
         senderId: { $ne: user!._id },
@@ -50,6 +51,14 @@ export async function GET(
         $addToSet: { readBy: user!._id },
       }
     );
+
+    if (updateRes.modifiedCount > 0) {
+      emitMessagesRead(
+        id,
+        user!._id.toString(),
+        conversation.participants.map(p => p.toString())
+      );
+    }
 
     const messages = await Message.find({ conversationId: conversation._id })
       .sort({ createdAt: 1 })
@@ -128,15 +137,25 @@ export async function POST(
     conversation.lastMessageAt = new Date();
     await conversation.save();
 
-    return NextResponse.json({
+    const formattedMessage = {
       id: newMessage._id ? newMessage._id.toString() : newMessage.id,
+      conversationId: id,
       senderId: user!._id.toString(),
       content: newMessage.content,
       image: newMessage.image || '',
       createdAt: newMessage.createdAt
         ? new Date(newMessage.createdAt).toISOString()
         : new Date().toISOString(),
-    });
+    };
+
+    // Phát sóng tin nhắn realtime tới room hội thoại và các thành viên
+    emitNewMessage(
+      id,
+      formattedMessage,
+      conversation.participants.map(p => p.toString())
+    );
+
+    return NextResponse.json(formattedMessage);
   } catch (error: any) {
     console.error('Error sending message:', error);
     return NextResponse.json(
