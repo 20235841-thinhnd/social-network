@@ -99,10 +99,13 @@ test('password reset failure keeps the email and retries without an unhandled re
   await expect(page.getByRole('alert')).not.toContainText('Internal mail transport trace');
   await expect(email).toHaveValue('loi@example.com');
   await submit.click();
-  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible();
   await expect(
-    page.getByText('We sent password reset instructions to loi@example.com.')
+    page.getByText(
+      'Your recovery request has been received. Password recovery is not available yet.'
+    )
   ).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('We sent password reset instructions');
   expect(inputs).toEqual([{ email: 'loi@example.com' }, { email: 'loi@example.com' }]);
   await page.getByRole('button', { name: 'Use another email' }).click();
   await expect(email).toHaveValue('loi@example.com');

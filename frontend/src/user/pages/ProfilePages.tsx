@@ -1,6 +1,14 @@
 import { Camera, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Link,
+  useBeforeUnload,
+  useBlocker,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router';
 import {
   Avatar,
   Button,
@@ -24,12 +32,20 @@ import { formatImageSize, prepareImageValue } from '../services/media/images';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
 import { uniqueItems } from '../utils/pagination';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { API_CONFIG } from '../constants/config';
+import {
+  assertCurrentSocialScope,
+  captureSocialScope,
+  isCurrentSocialScope,
+} from '../hooks/socialCache';
 
 export function ProfilePage() {
   const { user: me } = useAuth();
   const id = useParams().id ?? me?.id ?? '';
   const profile = useUser(id);
   const posts = useUserPosts(id);
+  const location = useLocation();
+  const scrolledTo = useRef('');
   const [list, setList] = useState<'followers' | 'following' | null>(null);
   const connections = useConnections(id, list ?? 'followers', {
     enabled: Boolean(list) && Boolean(profile.data),
@@ -37,6 +53,15 @@ export function ProfilePage() {
   useEffect(() => {
     setList(null);
   }, [id]);
+  useEffect(() => {
+    const key = `${id}${location.hash}`;
+    if (!location.hash.startsWith('#post-') || scrolledTo.current === key) return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) {
+      target.scrollIntoView({ block: 'start' });
+      scrolledTo.current = key;
+    }
+  }, [id, location.hash, posts.data]);
   if (profile.isLoading) return <LoadingState label="Loading profile…" />;
   if (profile.isError && !profile.data && asApiError(profile.error).status !== 404)
     return (
@@ -99,9 +124,9 @@ export function ProfilePage() {
               <FollowButton key={user.id} user={user} showIcon />
             )}
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-950">{user.name}</h1>
-          <p className="text-sm text-slate-500">@{user.username}</p>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-slate-700">
+          <h1 className="mt-4 break-words text-2xl font-bold text-slate-950">{user.name}</h1>
+          <p className="break-words text-sm text-slate-500">@{user.username}</p>
+          <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
             {user.bio || 'No bio yet.'}
           </p>
           {user.location && (
@@ -230,6 +255,7 @@ export function ProfilePage() {
 
 export function EditProfilePage() {
   const { user, setUser } = useAuth();
+  const client = useQueryClient();
   const navigate = useNavigate();
   const avatarInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -261,12 +287,16 @@ export function EditProfilePage() {
     if (busyRef.current || avatar.isRunning() || cover.isRunning() || saveAction.isRunning())
       return;
     busyRef.current = true;
+    const scope = captureSocialScope(client);
     let updatedId = '';
     const saved = await saveAction.run(async () => {
+      if (!form.name.trim())
+        throw { status: 400, message: 'Enter your name before saving your profile.' };
       const [avatarValue, coverValue] = await Promise.all([
         prepareImageValue(avatar.selection, 'AVATAR'),
         prepareImageValue(cover.selection, 'COVER'),
       ]);
+      assertCurrentSocialScope(client, scope);
       const updated = await mutation.mutateAsync({
         ...form,
         avatar: avatarValue,
@@ -275,7 +305,7 @@ export function EditProfilePage() {
       updatedId = updated.id;
     }, 'Could not save your profile. Your changes are still here. Please try again.');
     busyRef.current = false;
-    if (saved) navigate(`/profile/${updatedId}`);
+    if (saved && isCurrentSocialScope(client, scope)) navigate(`/profile/${updatedId}`);
   };
   const selectImage = async (file: File | undefined, field: 'avatar' | 'cover') => {
     if (
@@ -448,9 +478,16 @@ export function EditProfilePage() {
                 className="mt-1.5"
                 disabled={busy}
                 value={form.username}
+                aria-label="Username"
+                readOnly={!API_CONFIG.useMock}
                 onChange={e => setForm({ ...form, username: e.target.value })}
                 required
               />
+              {!API_CONFIG.useMock && (
+                <p className="mt-1 text-xs font-normal text-slate-500">
+                  Your username cannot be changed.
+                </p>
+              )}
             </label>
             <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
               Bio
@@ -461,15 +498,17 @@ export function EditProfilePage() {
                 onChange={e => setForm({ ...form, bio: e.target.value })}
               />
             </label>
-            <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
-              Location
-              <Input
-                className="mt-1.5"
-                disabled={busy}
-                value={form.location}
-                onChange={e => setForm({ ...form, location: e.target.value })}
-              />
-            </label>
+            {API_CONFIG.useMock && (
+              <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+                Location
+                <Input
+                  className="mt-1.5"
+                  disabled={busy}
+                  value={form.location}
+                  onChange={e => setForm({ ...form, location: e.target.value })}
+                />
+              </label>
+            )}
           </div>
           {saveAction.error && <ErrorNotice className="mt-4" message={saveAction.error} />}
           <div className="mt-7 flex justify-end gap-2">

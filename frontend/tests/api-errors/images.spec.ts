@@ -37,9 +37,14 @@ test('composer replaces, removes, and reselects the same image before sending it
     expect(file.name).toBe('replacement.png');
     expect(file.type).toBe('image/png');
     uploads.push(Buffer.from(await file.arrayBuffer()));
-    await route.fulfill({ status: 201, json: {
-      mediaId: 'uploaded-replacement', secure_url: uploadUrl('POST'), resourceType: 'image',
-    } });
+    await route.fulfill({
+      status: 201,
+      json: {
+        mediaId: 'uploaded-replacement',
+        secure_url: uploadUrl('POST'),
+        resourceType: 'image',
+      },
+    });
   });
   api.handlers.set('POST /posts', async route => {
     const input = route.request().postDataJSON() as (typeof payloads)[number];
@@ -166,7 +171,8 @@ test('profile avatar and cover can change, remove, and reselect independently wi
   const coverUrl = await cover.getAttribute('src');
   await expect(avatar).toHaveAttribute('src', avatarUrl!);
   await page.getByRole('button', { name: 'Remove avatar', exact: true }).click();
-  await expect(avatar).toHaveCount(0);
+  await expect(avatar).not.toHaveAttribute('src', /.+/);
+  await expect(avatar).toHaveText('NW');
   await expect(cover).toHaveAttribute('src', coverUrl!);
   await avatarInput.setInputFiles(avatarFile);
   await expect(avatar).toHaveAttribute('src', avatarUrl!);
@@ -273,10 +279,10 @@ for (const removedField of ['avatar', 'cover'] as const) {
     ).toBe(false);
     expect(payloads[0]).toMatchObject({
       name: api.user.name,
-      username: api.user.username,
       bio: 'Original bio',
-      location: 'Hanoi',
     });
+    expect(payloads[0]).not.toHaveProperty('username');
+    expect(payloads[0]).not.toHaveProperty('location');
     await expect(page).toHaveURL(/\/profile\/u2$/);
   });
 }

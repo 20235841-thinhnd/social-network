@@ -9,13 +9,13 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button, ErrorNotice, Input, LoadingState } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useForgotPassword } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import { asApiError } from '../services/api/apiClient';
-import { landingPage } from '../../shared/auth/roles';
+import { asApiError, getErrorMessage } from '../services/api/apiClient';
+import { loginDestination } from '../utils/authRedirect';
 import { API_CONFIG } from '../constants/config';
 import { authApi } from '../services/api/auth.api';
 import type { ForgotPasswordResponse } from '../types';
@@ -76,19 +76,28 @@ function AuthShell({
 export function LoginPage() {
   const { login, user, isAuthenticated, isBootstrapping, isPending } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
   if (isBootstrapping) return <LoadingState />;
-  if (isAuthenticated) return <Navigate to={landingPage(user?.role)} replace />;
+  if (isAuthenticated)
+    return <Navigate to={loginDestination(user?.role, location.state)} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
+    setError('');
     try {
       const account = await login({ email, password });
-      navigate(landingPage(account.role), { replace: true });
+      navigate(loginDestination(account.role, location.state), { replace: true });
     } catch (err) {
-      setError(asApiError(err).message);
+      const failure = asApiError(err);
+      setError(
+        failure.status === 401
+          ? failure.message
+          : getErrorMessage(failure, 'Could not sign in. Please try again.')
+      );
     }
   };
   return (
@@ -107,6 +116,7 @@ export function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               className="pl-10"
+              autoComplete="email"
               required
             />
           </div>
@@ -120,11 +130,13 @@ export function LoginPage() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="px-10"
+              autoComplete="current-password"
               required
             />
             <button
               type="button"
               onClick={() => setVisible(!visible)}
+              aria-label={visible ? 'Hide password' : 'Show password'}
               className="absolute right-3.5 top-3 text-slate-400"
             >
               {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -150,7 +162,7 @@ export function LoginPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
         New to Circlo?{' '}
-        <Link to="/register" className="font-bold text-violet-600">
+        <Link to="/register" state={location.state} className="font-bold text-violet-600">
           Create an account
         </Link>
       </p>
@@ -161,17 +173,25 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register, user, isAuthenticated, isBootstrapping, isPending } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ name: '', username: '', email: '', password: '' });
   const [error, setError] = useState('');
   if (isBootstrapping) return <LoadingState />;
-  if (isAuthenticated) return <Navigate to={landingPage(user?.role)} replace />;
+  if (isAuthenticated)
+    return <Navigate to={loginDestination(user?.role, location.state)} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
+    setError('');
     try {
-      await register(form);
-      navigate('/');
+      if (!form.name.trim() || !form.username.trim()) {
+        setError('Enter your name and username to create an account.');
+        return;
+      }
+      const account = await register(form);
+      navigate(loginDestination(account.role, location.state), { replace: true });
     } catch (err) {
-      setError(asApiError(err).message);
+      setError(getErrorMessage(err, 'Could not create your account. Please try again.'));
     }
   };
   return (
@@ -188,6 +208,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, name: e.target.value })}
             className="mt-1.5"
             placeholder="Your name"
+            autoComplete="name"
             required
           />
         </label>
@@ -200,6 +221,7 @@ export function RegisterPage() {
               onChange={e => setForm({ ...form, username: e.target.value.replace(/\s/g, '') })}
               className="pl-10"
               placeholder="username"
+              autoComplete="username"
               required
             />
           </div>
@@ -212,6 +234,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, email: e.target.value })}
             className="mt-1.5"
             placeholder="you@example.com"
+            autoComplete="email"
             required
           />
         </label>
@@ -224,6 +247,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, password: e.target.value })}
             className="mt-1.5"
             placeholder="At least 6 characters"
+            autoComplete="new-password"
             required
           />
         </label>
@@ -234,7 +258,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
         Already a member?{' '}
-        <Link to="/login" className="font-bold text-violet-600">
+        <Link to="/login" state={location.state} className="font-bold text-violet-600">
           Sign in
         </Link>
       </p>
@@ -265,17 +289,17 @@ export function ForgotPasswordPage() {
             ? recovery?.resetToken
               ? 'Your reset link is ready'
               : 'Request received'
-            : 'Check your inbox'
+            : 'Request received'
           : 'Reset your password'
       }
       description={
         sent
           ? API_CONFIG.useMock
             ? 'Demo mode does not send email. A reset link is shown here for a matching account.'
-            : `We sent password reset instructions to ${email}.`
+            : 'Your recovery request has been received. Password recovery is not available yet.'
           : API_CONFIG.useMock
             ? 'Enter a demo account email or an account you created in this browser.'
-            : 'Enter your email and we’ll send you instructions to get back in.'
+            : 'Enter your email to request account recovery.'
       }
     >
       {sent ? (
