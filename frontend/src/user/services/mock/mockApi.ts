@@ -384,6 +384,31 @@ export const mockApi = {
         participant: projectUser(conversation.participant, currentUserId),
       }))
     ),
+  async startConversation(recipientId: string) {
+    const existing = conversations.find(c => c.participant.id === recipientId);
+    if (existing) {
+      return wait({
+        ...existing,
+        participant: projectUser(existing.participant, currentUserId),
+      });
+    }
+    const target = findUser(recipientId) ?? fail('User not found', 404);
+    const created = {
+      id: `conv_${Date.now()}`,
+      participant: projectUser(target, currentUserId),
+      messages: [],
+      unreadCount: 0,
+    };
+    conversations.unshift(created);
+    return wait(created);
+  },
+  async markConversationRead(conversationId: string) {
+    const conversation = conversations.find(c => c.id === conversationId);
+    if (conversation) {
+      conversation.unreadCount = 0;
+    }
+    return wait({ ok: true });
+  },
   async sendMessage(conversationId: string, content: string) {
     const conversation =
       conversations.find(c => c.id === conversationId) ?? fail('Conversation not found', 404);

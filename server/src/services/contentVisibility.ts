@@ -5,8 +5,8 @@ import { MediaAsset } from '@/models/MediaAsset';
 import { IPost, Post, visibleStatuses } from '@/models/Post';
 import { User } from '@/models/User';
 import { ContentError } from './contentHttp';
+import { getAcceptedFriendIds } from './friendshipService';
 
-type Follow = { followerId: Types.ObjectId; followingId: Types.ObjectId };
 export const newestFirst = { createdAt: -1, _id: -1 } as const;
 
 /** ID các tài khoản đang bị Admin khóa: bài viết và bình luận của họ bị ẩn với mọi người dùng. */
@@ -20,22 +20,20 @@ export async function postVisibility(viewer: Types.ObjectId, audience: 'feed' | 
   if (audience !== 'feed' && audience.equals(viewer)) return { status, authorId: viewer };
   const notLocked = { authorId: { $nin: await lockedAuthorIds(session) } };
 
-  const follows = mongoose.connection.db!.collection<Follow>('follows');
-  const viewerFollows = { followerId: viewer, ...(audience === 'feed' ? {} : { followingId: audience }) };
-  const following = (await follows.find(viewerFollows, { session, projection: { followingId: 1 } }).toArray())
-    .map(edge => edge.followingId);
-  const mutual = following.length
-    ? (await follows.find({ followerId: { $in: following }, followingId: viewer }, { session, projection: { followerId: 1 } }).toArray())
-        .map(edge => edge.followerId)
-    : [];
+  const friendIds = await getAcceptedFriendIds(viewer, session);
+  const friendsFilter =
+    audience === 'feed'
+      ? { authorId: { $in: friendIds }, privacy: 'FRIENDS' }
+      : friendIds.some(id => id.equals(audience))
+        ? { authorId: audience, privacy: 'FRIENDS' }
+        : null;
 
   return {
     status,
     $and: [notLocked],
     $or: [
-      ...(audience === 'feed' ? [{ authorId: viewer }] : []),
-      { authorId: audience === 'feed' ? { $in: following } : audience, privacy: 'PUBLIC' },
-      { authorId: { $in: mutual }, privacy: 'FRIENDS' },
+      ...(audience === 'feed' ? [{ authorId: viewer }, { privacy: 'PUBLIC' }] : [{ authorId: audience, privacy: 'PUBLIC' }]),
+      ...(friendsFilter ? [friendsFilter] : []),
     ],
   };
 }

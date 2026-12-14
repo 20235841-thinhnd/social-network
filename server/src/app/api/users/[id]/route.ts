@@ -3,6 +3,7 @@ import { requireAuth, getAuthUser } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { Follow } from '@/models/Follow';
+import { getFriendshipStatus } from '@/services/friendshipService';
 import mongoose from 'mongoose';
 
 export async function GET(
@@ -30,17 +31,23 @@ export async function GET(
 
     const userJson = user.toJSON();
     let isFollowing = false;
+    let friendshipStatus = 'NONE';
     if (authUser && authUser._id.toString() !== user._id.toString()) {
-      const followRecord = await Follow.findOne({
-        followerId: authUser._id,
-        followingId: user._id,
-      });
+      const [followRecord, friendStatus] = await Promise.all([
+        Follow.findOne({
+          followerId: authUser._id,
+          followingId: user._id,
+        }),
+        getFriendshipStatus(authUser._id, user._id),
+      ]);
       isFollowing = Boolean(followRecord);
+      friendshipStatus = friendStatus;
     }
 
     return NextResponse.json({
       ...userJson,
       isFollowing,
+      friendshipStatus,
     });
   } catch (error: any) {
     return NextResponse.json(

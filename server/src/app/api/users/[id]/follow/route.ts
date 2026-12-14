@@ -43,10 +43,36 @@ export async function POST(
       );
     }
 
+    let desiredFollow: boolean | undefined;
+    try {
+      const body = await req.json();
+      if (typeof body?.desiredFollow === 'boolean') {
+        desiredFollow = body.desiredFollow;
+      }
+    } catch {
+      // Optional JSON body
+    }
+
     const existingFollow = await Follow.findOne({
       followerId: user!._id,
       followingId: targetUser._id,
     });
+
+    if (desiredFollow === true && existingFollow) {
+      return NextResponse.json({
+        isFollowing: true,
+        followersCount: Math.max(0, targetUser.followersCount ?? 0),
+        message: 'Đã theo dõi người dùng',
+      });
+    }
+
+    if (desiredFollow === false && !existingFollow) {
+      return NextResponse.json({
+        isFollowing: false,
+        followersCount: Math.max(0, targetUser.followersCount ?? 0),
+        message: 'Đã hủy theo dõi người dùng',
+      });
+    }
 
     if (existingFollow) {
       // Unfollow
