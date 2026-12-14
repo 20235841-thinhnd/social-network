@@ -68,6 +68,21 @@ npm run dev
 * **Giao diện Swagger API Docs**: `http://localhost:5000/docs`
 * **OpenAPI Raw JSON**: `http://localhost:5000/api/doc`
 
+## Deploy backend trên Render
+
+Tạo **Web Service** với runtime **Node** và cấu hình như sau.
+
+| Thiết lập | Giá trị |
+| --- | --- |
+| Root Directory | `server` |
+| Build Command | `npm ci --include=dev --legacy-peer-deps && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/` |
+
+Trong **Environment**, đặt `NODE_ENV` thành `production` và `HOSTNAME` thành `0.0.0.0`. Server đọc `PORT` do Render cấp. Điền `MONGODB_URI`, `JWT_SECRET` và `FRONTEND_URL` của môi trường deploy. `npm start` chạy cả Next.js và Socket.io. Lệnh cài đặt giữ `tsx` và TypeScript trong `devDependencies` để phục vụ build và khởi động server.
+
+Nếu thấy `non-standard NODE_ENV` rồi lỗi `<Html>` khi prerender `/404` hoặc `/500`, hãy kiểm tra giá trị `NODE_ENV` trên Render. `NODE_ENV=development` có thể làm `next build` lỗi khi tạo trang lỗi mặc định. Script `npm run build` bỏ giá trị `NODE_ENV` kế thừa để Next.js chọn chế độ build phù hợp. Cấu hình `outputFileTracingRoot` trong `next.config.mjs` giới hạn vùng dò tệp của backend trong `server/`.
+
 ---
 
 ## 🔑 Tài Khoản Demo
