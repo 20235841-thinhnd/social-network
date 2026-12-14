@@ -1,4 +1,13 @@
-import { BellRing, Heart, MessageCircle, Reply, UserPlus, type LucideIcon } from 'lucide-react';
+import {
+  BellRing,
+  Heart,
+  MessageCircle,
+  Reply,
+  UserCheck,
+  UserMinus,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Notification } from '../../types';
 import { Avatar } from '../ui';
 
@@ -7,6 +16,9 @@ const icons: Record<Notification['type'], LucideIcon> = {
   POST_COMMENT: MessageCircle,
   COMMENT_REPLY: Reply,
   NEW_FOLLOWER: UserPlus,
+  FRIEND_REQUEST: UserPlus,
+  FRIEND_ACCEPTED: UserCheck,
+  FRIEND_REMOVED: UserMinus,
   SYSTEM: BellRing,
 };
 

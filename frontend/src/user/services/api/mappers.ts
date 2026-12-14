@@ -32,6 +32,7 @@ const count = (value: unknown) =>
 
 export function mapUserResponse(value: unknown): User {
   const user = record(value);
+  const friendshipStatus = user.friendshipStatus;
   return {
     id: idOf(user),
     name: text(user.name, 'User'),
@@ -45,6 +46,12 @@ export function mapUserResponse(value: unknown): User {
     followersCount: count(user.followersCount),
     followingCount: count(user.followingCount),
     isFollowing: user.isFollowing === true,
+    ...(friendshipStatus === 'NONE' ||
+    friendshipStatus === 'PENDING_SENT' ||
+    friendshipStatus === 'PENDING_RECEIVED' ||
+    friendshipStatus === 'FRIENDS'
+      ? { friendshipStatus }
+      : {}),
   };
 }
 
