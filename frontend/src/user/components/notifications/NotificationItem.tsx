@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BellRing,
   Heart,
   MessageCircle,
@@ -20,6 +21,7 @@ const icons: Record<Notification['type'], LucideIcon> = {
   FRIEND_ACCEPTED: UserCheck,
   FRIEND_REMOVED: UserMinus,
   SYSTEM: BellRing,
+  WARNING: AlertTriangle,
 };
 
 export function relativeNotificationTime(date: string) {
@@ -41,7 +43,8 @@ export function NotificationItem({
   notification: Notification;
   onSelect: (notification: Notification) => void;
 }) {
-  const Icon = icons[notification.type];
+  const Icon = icons[notification.type] ?? BellRing;
+  const actorName = notification.actor?.name || 'System';
   return (
     <button
       type="button"
@@ -51,14 +54,14 @@ export function NotificationItem({
       }`}
     >
       <div className="relative shrink-0">
-        <Avatar src={notification.actor.avatar} name={notification.actor.name} />
+        <Avatar src={notification.actor?.avatar} name={actorName} />
         <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-white text-violet-600 shadow ring-1 ring-slate-100">
           <Icon className="size-3" />
         </span>
       </div>
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-5 text-slate-600">
-          <strong className="font-bold text-slate-900">{notification.actor.name}</strong>{' '}
+          <strong className="font-bold text-slate-900">{actorName}</strong>{' '}
           {notification.message}
         </span>
         <span

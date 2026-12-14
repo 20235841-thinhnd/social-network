@@ -60,7 +60,8 @@ export interface Notification {
     | 'FRIEND_REQUEST'
     | 'FRIEND_ACCEPTED'
     | 'FRIEND_REMOVED'
-    | 'SYSTEM';
+    | 'SYSTEM'
+    | 'WARNING';
   message: string;
   createdAt: string;
   read: boolean;
