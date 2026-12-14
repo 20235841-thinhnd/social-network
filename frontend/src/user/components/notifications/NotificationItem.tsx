@@ -1,4 +1,13 @@
-import { BellRing, Heart, MessageCircle, Reply, UserPlus, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangle,
+  BellRing,
+  Heart,
+  MessageCircle,
+  Reply,
+  UserCheck,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Notification } from '../../types';
 import { Avatar } from '../ui';
 
@@ -7,7 +16,10 @@ const icons: Record<Notification['type'], LucideIcon> = {
   POST_COMMENT: MessageCircle,
   COMMENT_REPLY: Reply,
   NEW_FOLLOWER: UserPlus,
+  FOLLOW_REQUEST: UserPlus,
+  FOLLOW_ACCEPTED: UserCheck,
   SYSTEM: BellRing,
+  WARNING: AlertTriangle,
 };
 
 export function relativeNotificationTime(date: string) {

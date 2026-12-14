@@ -69,15 +69,40 @@ function useSocialMutation(kind: 'like' | 'follow') {
       }
       const target = findCachedUser(client, variables.id);
       if (!target) return undefined;
-      const delta = target.isFollowing ? -1 : 1;
       const before: FollowFields = {
         isFollowing: target.isFollowing,
         followersCount: target.followersCount,
+        followRequestPending: Boolean(target.followRequestPending),
       };
-      const after: FollowFields = {
-        isFollowing: !target.isFollowing,
-        followersCount: Math.max(0, target.followersCount + delta),
-      };
+      let after: FollowFields;
+      let delta = 0;
+      if (target.isFollowing) {
+        delta = -1;
+        after = {
+          isFollowing: false,
+          followersCount: Math.max(0, target.followersCount - 1),
+          followRequestPending: false,
+        };
+      } else if (target.followRequestPending) {
+        after = {
+          isFollowing: false,
+          followersCount: target.followersCount,
+          followRequestPending: false,
+        };
+      } else if (target.isPrivate) {
+        after = {
+          isFollowing: false,
+          followersCount: target.followersCount,
+          followRequestPending: true,
+        };
+      } else {
+        delta = 1;
+        after = {
+          isFollowing: true,
+          followersCount: target.followersCount + 1,
+          followRequestPending: false,
+        };
+      }
       const actorDelta = startFollow(client, variables.actor, variables.id, after, delta);
       return { kind: 'follow' as const, before, after, actorDelta };
     },
@@ -104,6 +129,10 @@ function useSocialMutation(kind: 'like' | 'follow') {
           followersCount: validCount(record.followersCount)
             ? record.followersCount
             : previous.followersCount,
+          followRequestPending:
+            typeof record.followRequestPending === 'boolean'
+              ? record.followRequestPending
+              : previous.followRequestPending,
         };
         // A canonical no-op response must also undo the actor's optimistic count change.
         const reverse =

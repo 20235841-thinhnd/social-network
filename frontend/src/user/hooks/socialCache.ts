@@ -16,6 +16,7 @@ export interface LikeFields {
 export interface FollowFields {
   isFollowing: boolean;
   followersCount: number;
+  followRequestPending?: boolean;
 }
 
 interface SocialState {

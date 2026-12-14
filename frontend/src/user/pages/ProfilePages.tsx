@@ -1,4 +1,4 @@
-import { Camera, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
+import { Camera, LockKeyhole, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -81,6 +81,7 @@ export function ProfilePage() {
     );
   const user = profile.data;
   const own = me?.id === user.id;
+  const isLockedForViewer = Boolean(user.isPrivate && !own && !user.isFollowing);
   const connectionPreview = uniqueItems(
     connections.data?.pages.flatMap(page => page.data) ?? []
   ).slice(0, 6);
@@ -124,7 +125,15 @@ export function ProfilePage() {
               <FollowButton key={user.id} user={user} showIcon />
             )}
           </div>
-          <h1 className="mt-4 break-words text-2xl font-bold text-slate-950">{user.name}</h1>
+          <h1 className="mt-4 flex flex-wrap items-center gap-2 break-words text-2xl font-bold text-slate-950">
+            <span>{user.name}</span>
+            {user.isPrivate && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                <LockKeyhole className="size-3.5" />
+                Private
+              </span>
+            )}
+          </h1>
           <p className="break-words text-sm text-slate-500">@{user.username}</p>
           <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
             {user.bio || 'No bio yet.'}
@@ -136,11 +145,21 @@ export function ProfilePage() {
             </p>
           )}
           <div className="mt-5 flex gap-6">
-            <button onClick={() => setList('followers')} className="text-sm text-slate-500">
+            <button
+              type="button"
+              disabled={isLockedForViewer}
+              onClick={() => !isLockedForViewer && setList('followers')}
+              className="text-sm text-slate-500 disabled:cursor-default"
+            >
               <strong className="text-slate-900">{user.followersCount.toLocaleString()}</strong>{' '}
               followers
             </button>
-            <button onClick={() => setList('following')} className="text-sm text-slate-500">
+            <button
+              type="button"
+              disabled={isLockedForViewer}
+              onClick={() => !isLockedForViewer && setList('following')}
+              className="text-sm text-slate-500 disabled:cursor-default"
+            >
               <strong className="text-slate-900">{user.followingCount.toLocaleString()}</strong>{' '}
               following
             </button>
@@ -148,29 +167,39 @@ export function ProfilePage() {
         </div>
       </Card>
       <h2 className="mb-4 mt-7 text-lg font-bold text-slate-900">Posts</h2>
-      {posts.isError && (
-        <ErrorNotice
-          className="mb-4"
-          message={getErrorMessage(posts.error, 'Could not load posts. Please try again.')}
-          onRetry={() => void posts.refetch()}
-          retrying={posts.isFetching}
-        />
-      )}
-      {posts.isLoading ? (
-        <LoadingState />
-      ) : posts.data?.length ? (
-        <div className="space-y-5">
-          {posts.data.map(post => (
-            <PostCard key={post.id} post={post} />
-          ))}
-        </div>
-      ) : !posts.isError ? (
+      {isLockedForViewer ? (
         <EmptyState
-          icon={<Pencil />}
-          title="No posts yet"
-          description="When this person shares something, it will appear here."
+          icon={<LockKeyhole />}
+          title="This account is private"
+          description="Follow this account to see their photos, updates, and followers."
         />
-      ) : null}
+      ) : (
+        <>
+          {posts.isError && (
+            <ErrorNotice
+              className="mb-4"
+              message={getErrorMessage(posts.error, 'Could not load posts. Please try again.')}
+              onRetry={() => void posts.refetch()}
+              retrying={posts.isFetching}
+            />
+          )}
+          {posts.isLoading ? (
+            <LoadingState />
+          ) : posts.data?.length ? (
+            <div className="space-y-5">
+              {posts.data.map(post => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          ) : !posts.isError ? (
+            <EmptyState
+              icon={<Pencil />}
+              title="No posts yet"
+              description="When this person shares something, it will appear here."
+            />
+          ) : null}
+        </>
+      )}
       <Modal
         open={Boolean(list)}
         onClose={() => setList(null)}

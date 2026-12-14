@@ -6,11 +6,13 @@ const VERSION = 1;
 type IdSets = Map<string, Set<string>>;
 interface SocialState {
   follows: IdSets;
+  followRequests: IdSets;
   likes: IdSets;
 }
 interface PersistedSocialState {
   version: typeof VERSION;
   follows: [string, string][];
+  followRequests?: [string, string][];
   likes: [string, string[]][];
 }
 
@@ -56,6 +58,7 @@ export function createSocialState({
   }
   let state: SocialState = {
     follows,
+    followRequests: new Map(),
     likes: new Map(
       seededPosts.map(post => [
         post.id,
@@ -74,11 +77,20 @@ export function createSocialState({
       Array.isArray(saved.likes) &&
       saved.likes.every(isLike)
     ) {
-      const restored: SocialState = { follows: new Map(), likes: new Map() };
+      const restored: SocialState = { follows: new Map(), followRequests: new Map(), likes: new Map() };
       for (const [actor, target] of saved.follows) {
         if (actor === target || !knownUsers.has(actor) || !knownUsers.has(target)) continue;
         if (!restored.follows.has(actor)) restored.follows.set(actor, new Set());
         restored.follows.get(actor)!.add(target);
+      }
+      if (Array.isArray(saved.followRequests)) {
+        for (const entry of saved.followRequests) {
+          if (!isFollow(entry)) continue;
+          const [actor, target] = entry;
+          if (actor === target || !knownUsers.has(actor) || !knownUsers.has(target)) continue;
+          if (!restored.followRequests.has(actor)) restored.followRequests.set(actor, new Set());
+          restored.followRequests.get(actor)!.add(target);
+        }
       }
       const knownPosts = new Set(seededPosts.map(post => post.id));
       for (const [postId, likerIds] of saved.likes) {
@@ -101,6 +113,11 @@ export function createSocialState({
     const snapshot: PersistedSocialState = {
       version: VERSION,
       follows: [...next.follows].flatMap(([actor, targets]) =>
+        [...targets]
+          .filter(target => actor !== target && userIds.has(actor) && userIds.has(target))
+          .map(target => [actor, target] as [string, string])
+      ),
+      followRequests: [...next.followRequests].flatMap(([actor, targets]) =>
         [...targets]
           .filter(target => actor !== target && userIds.has(actor) && userIds.has(target))
           .map(target => [actor, target] as [string, string])
@@ -132,12 +149,16 @@ export function createSocialState({
     userState(
       id: string,
       viewerId: string
-    ): Pick<User, 'followersCount' | 'followingCount' | 'isFollowing'> {
+    ): Pick<User, 'followersCount' | 'followingCount' | 'isFollowing' | 'followRequestPending'> {
       // Counts and connection lists represent exactly the same directed demo graph.
       return {
         followersCount: [...state.follows.values()].filter(targets => targets.has(id)).length,
         followingCount: state.follows.get(id)?.size ?? 0,
         isFollowing: id !== viewerId && Boolean(state.follows.get(viewerId)?.has(id)),
+        followRequestPending:
+          id !== viewerId &&
+          !state.follows.get(viewerId)?.has(id) &&
+          Boolean(state.followRequests.get(viewerId)?.has(id)),
       };
     },
     postState(id: string, viewerId: string): Pick<Post, 'likesCount' | 'isLiked'> {
@@ -152,16 +173,77 @@ export function createSocialState({
         ? [...(state.follows.get(id) ?? [])]
         : [...state.follows].filter(([, targets]) => targets.has(id)).map(([actor]) => actor);
     },
-    toggleFollow(actor: string, target: string) {
+    toggleFollow(actor: string, target: string, isTargetPrivate = false) {
       const knownIds = new Set(getUserIds());
       if (!knownIds.has(actor)) throw { message: 'Your session has expired.', status: 401 };
       if (!knownIds.has(target)) throw { message: 'User not found.', status: 404 };
       if (actor === target) throw { message: 'You cannot follow yourself.', status: 400 };
       const targets = new Set(state.follows.get(actor));
-      if (targets.has(target)) targets.delete(target);
-      else targets.add(target);
-      const next = { ...state, follows: new Map(state.follows) };
-      next.follows.set(actor, targets);
+      const requests = new Set(state.followRequests.get(actor));
+      const next = {
+        ...state,
+        follows: new Map(state.follows),
+        followRequests: new Map(state.followRequests),
+      };
+      if (targets.has(target)) {
+        targets.delete(target);
+        next.follows.set(actor, targets);
+      } else if (requests.has(target)) {
+        requests.delete(target);
+        next.followRequests.set(actor, requests);
+      } else if (isTargetPrivate) {
+        requests.add(target);
+        next.followRequests.set(actor, requests);
+      } else {
+        targets.add(target);
+        next.follows.set(actor, targets);
+      }
+      commit(next);
+    },
+    incomingRequestIds(recipientId: string): string[] {
+      return [...state.followRequests]
+        .filter(([, targets]) => targets.has(recipientId))
+        .map(([actor]) => actor);
+    },
+    acceptFollowRequest(requesterId: string, recipientId: string) {
+      const requests = new Set(state.followRequests.get(requesterId));
+      requests.delete(recipientId);
+      const targets = new Set(state.follows.get(requesterId));
+      targets.add(recipientId);
+      const next = {
+        ...state,
+        follows: new Map(state.follows),
+        followRequests: new Map(state.followRequests),
+      };
+      next.followRequests.set(requesterId, requests);
+      next.follows.set(requesterId, targets);
+      commit(next);
+    },
+    rejectFollowRequest(requesterId: string, recipientId: string) {
+      const requests = new Set(state.followRequests.get(requesterId));
+      requests.delete(recipientId);
+      const next = {
+        ...state,
+        followRequests: new Map(state.followRequests),
+      };
+      next.followRequests.set(requesterId, requests);
+      commit(next);
+    },
+    acceptAllFollowRequests(recipientId: string) {
+      const next = {
+        ...state,
+        follows: new Map(state.follows),
+        followRequests: new Map(state.followRequests),
+      };
+      for (const [actor, reqTargets] of state.followRequests) {
+        if (!reqTargets.has(recipientId)) continue;
+        const updatedReq = new Set(reqTargets);
+        updatedReq.delete(recipientId);
+        next.followRequests.set(actor, updatedReq);
+        const updatedFollows = new Set(next.follows.get(actor));
+        updatedFollows.add(recipientId);
+        next.follows.set(actor, updatedFollows);
+      }
       commit(next);
     },
     toggleLike(postId: string, viewerId: string) {

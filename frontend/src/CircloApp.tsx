@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './user/hooks/useAuth';
+import { ThemeProvider, useTheme } from './user/hooks/useTheme';
 import { isAdmin } from './shared/auth/roles';
 import { LoadingState } from './user/components/ui';
 import { UserLayout } from './user/layouts/UserLayout';
@@ -26,20 +27,26 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
 
 function UserScope() {
+  const { isDark } = useTheme();
   return (
     <div className="user-app">
-      <Outlet />
+      <div className={isDark ? 'dark circlo-dark' : ''}>
+        <Outlet />
+      </div>
     </div>
   );
 }
 
 function ProtectedRoute() {
   const { isAuthenticated, isBootstrapping } = useAuth();
+  const { isDark } = useTheme();
   const location = useLocation();
   if (isBootstrapping)
     return (
       <div className="user-app">
-        <LoadingState />
+        <div className={isDark ? 'dark circlo-dark' : ''}>
+          <LoadingState />
+        </div>
       </div>
     );
   return isAuthenticated ? (
@@ -55,11 +62,14 @@ function ProtectedRoute() {
 
 function AdminRoute() {
   const { user, logout } = useAuth();
+  const { isDark } = useTheme();
   return isAdmin(user?.role) ? (
     <Suspense
       fallback={
         <div className="user-app">
-          <LoadingState />
+          <div className={isDark ? 'dark circlo-dark' : ''}>
+            <LoadingState />
+          </div>
         </div>
       }
     >
@@ -113,9 +123,11 @@ const router = createBrowserRouter([
 export default function CircloApp() {
   return (
     <QueryClientProvider client={client}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

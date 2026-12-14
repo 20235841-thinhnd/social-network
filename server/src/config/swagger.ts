@@ -633,6 +633,62 @@ export const swaggerDocument = {
         responses: { 200: { description: 'Trạng thái online và thời điểm hoạt động gần nhất' } },
       },
     },
+    '/api/users/me/settings': {
+      get: {
+        tags: ['Users & Profile'],
+        summary: 'Lấy cài đặt cá nhân (Private profile, Dark mode, Thông báo)',
+        security: [{ BearerAuth: [] }],
+        responses: { 200: { description: 'Cài đặt hiện tại của người dùng' } },
+      },
+      patch: {
+        tags: ['Users & Profile'],
+        summary: 'Cập nhật cài đặt cá nhân (Private profile, Dark mode, Thông báo)',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  isPrivate: { type: 'boolean' },
+                  darkMode: { type: 'boolean' },
+                  emailNotifications: { type: 'boolean' },
+                  pushNotifications: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Cài đặt đã được lưu' } },
+      },
+    },
+    '/api/follow-requests': {
+      get: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Danh sách yêu cầu theo dõi đang chờ duyệt (Private profile)',
+        security: [{ BearerAuth: [] }],
+        responses: { 200: { description: 'Danh sách yêu cầu theo dõi đến' } },
+      },
+    },
+    '/api/follow-requests/{id}/accept': {
+      post: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Chấp nhận yêu cầu theo dõi',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Đã chấp nhận yêu cầu theo dõi' } },
+      },
+    },
+    '/api/follow-requests/{id}/reject': {
+      post: {
+        tags: ['Social Connections (Follows)'],
+        summary: 'Từ chối yêu cầu theo dõi',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Đã từ chối yêu cầu theo dõi' } },
+      },
+    },
     ...adminPaths,
   },
 };

@@ -42,9 +42,11 @@ export function mapUserResponse(value: unknown): User {
     bio: text(user.bio),
     location: text(user.location),
     role: user.role === 'ADMIN' || user.role === 'admin' ? 'ADMIN' : 'USER',
+    isPrivate: user.isPrivate === true,
     followersCount: count(user.followersCount),
     followingCount: count(user.followingCount),
     isFollowing: user.isFollowing === true,
+    followRequestPending: user.followRequestPending === true,
   };
 }
 

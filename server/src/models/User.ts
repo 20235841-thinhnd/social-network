@@ -1,6 +1,12 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 import bcrypt from 'bcryptjs';
 
+export interface IUserSettings {
+  emailNotifications: boolean;
+  pushNotifications: boolean;
+  darkMode: boolean;
+}
+
 export interface IUser extends Document {
   _id: mongoose.Types.ObjectId;
   id: string;
@@ -13,6 +19,8 @@ export interface IUser extends Document {
   bio: string;
   avatar: string;
   cover: string;
+  isPrivate: boolean;
+  settings: IUserSettings;
   followersCount: number;
   followingCount: number;
   postsCount: number;
@@ -35,6 +43,12 @@ const UserSchema = new Schema<IUser>(
     bio: { type: String, default: '' },
     avatar: { type: String, default: '' },
     cover: { type: String, default: '' },
+    isPrivate: { type: Boolean, default: false },
+    settings: {
+      emailNotifications: { type: Boolean, default: true },
+      pushNotifications: { type: Boolean, default: true },
+      darkMode: { type: Boolean, default: false },
+    },
     followersCount: { type: Number, default: 0 },
     followingCount: { type: Number, default: 0 },
     postsCount: { type: Number, default: 0 },

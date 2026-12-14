@@ -9,6 +9,7 @@ import type {
   RegisterInput,
   UpdateProfileInput,
   User,
+  UserSettings,
   ReportPostInput,
   PostPrivacy,
   ResetPasswordInput,
@@ -26,6 +27,17 @@ import {
   resetMockPassword,
 } from './passwordReset';
 
+const SETTINGS_KEY = 'circlo_mock_settings_v1';
+const loadSettingsMap = (): Record<string, UserSettings> => {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+const saveSettingsMap = (map: Record<string, UserSettings>) => {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(map));
+};
 const PROFILES_KEY = 'circlo_mock_profiles';
 const adminAccount: User = {
   ...users[0],
@@ -92,11 +104,14 @@ const privacyValue = (privacy: PostPrivacy | undefined): PostPrivacy => {
 };
 const canViewPost = (post: Post, viewerId: string): boolean => {
   if (post.author.id === viewerId) return true;
+  const author = findUser(post.author.id);
+  const viewerFollowsAuthor = social.userState(post.author.id, viewerId).isFollowing;
+  if (author?.isPrivate && !viewerFollowsAuthor) return false;
   const privacy = post.privacy ?? 'PUBLIC';
   return (
     privacy === 'PUBLIC' ||
     (privacy === 'FRIENDS' &&
-      social.userState(post.author.id, viewerId).isFollowing &&
+      viewerFollowsAuthor &&
       social.userState(viewerId, post.author.id).isFollowing)
   );
 };
@@ -327,8 +342,77 @@ export const mockApi = {
   async toggleFollow(id: string) {
     const user = users.find(u => u.id === id) ?? fail('User not found', 404);
     const viewerId = currentUserId;
-    social.toggleFollow(viewerId, id);
+    social.toggleFollow(viewerId, id, Boolean(user.isPrivate));
     return wait(projectUser(user, viewerId));
+  },
+  async getFollowRequests() {
+    const viewer = requireViewer();
+    const requesterIds = social.incomingRequestIds(viewer.id);
+    return wait(
+      requesterIds
+        .map(id => findUser(id))
+        .filter((u): u is User => Boolean(u))
+        .map(u => ({
+          id: u.id,
+          requester: projectUser(u, viewer.id),
+          createdAt: new Date().toISOString(),
+        }))
+    );
+  },
+  async acceptFollowRequest(id: string) {
+    const viewer = requireViewer();
+    social.acceptFollowRequest(id, viewer.id);
+    return wait({
+      success: true,
+      followersCount: social.userState(viewer.id, viewer.id).followersCount,
+    });
+  },
+  async rejectFollowRequest(id: string) {
+    const viewer = requireViewer();
+    social.rejectFollowRequest(id, viewer.id);
+    return wait({ success: true });
+  },
+  async getSettings(): Promise<UserSettings> {
+    const viewer = requireViewer();
+    const map = loadSettingsMap();
+    const stored = map[viewer.id];
+    return wait({
+      isPrivate: Boolean(viewer.isPrivate),
+      emailNotifications: stored?.emailNotifications ?? true,
+      pushNotifications: stored?.pushNotifications ?? true,
+      darkMode: stored?.darkMode ?? false,
+    });
+  },
+  async updateSettings(input: Partial<UserSettings>) {
+    const viewer = requireViewer();
+    const map = loadSettingsMap();
+    const prev = map[viewer.id] ?? {
+      isPrivate: Boolean(viewer.isPrivate),
+      emailNotifications: true,
+      pushNotifications: true,
+      darkMode: false,
+    };
+    const wasPrivate = Boolean(viewer.isPrivate);
+    const next: UserSettings = {
+      isPrivate: typeof input.isPrivate === 'boolean' ? input.isPrivate : prev.isPrivate,
+      emailNotifications:
+        typeof input.emailNotifications === 'boolean'
+          ? input.emailNotifications
+          : prev.emailNotifications,
+      pushNotifications:
+        typeof input.pushNotifications === 'boolean'
+          ? input.pushNotifications
+          : prev.pushNotifications,
+      darkMode: typeof input.darkMode === 'boolean' ? input.darkMode : prev.darkMode,
+    };
+    viewer.isPrivate = next.isPrivate;
+    if (wasPrivate && !next.isPrivate) {
+      social.acceptAllFollowRequests(viewer.id);
+    }
+    saveProfiles();
+    map[viewer.id] = next;
+    saveSettingsMap(map);
+    return wait({ settings: next, user: projectUser(viewer, viewer.id) });
   },
   async connections(
     id: string,

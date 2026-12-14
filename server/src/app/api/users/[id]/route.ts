@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, getAuthUser } from '@/middlewares/auth';
+import { requireAuth } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { Follow } from '@/models/Follow';
+import { FollowRequest } from '@/models/FollowRequest';
 import mongoose from 'mongoose';
 
 export async function GET(
@@ -30,17 +31,28 @@ export async function GET(
 
     const userJson = user.toJSON();
     let isFollowing = false;
+    let followRequestPending = false;
+
     if (authUser && authUser._id.toString() !== user._id.toString()) {
-      const followRecord = await Follow.findOne({
-        followerId: authUser._id,
-        followingId: user._id,
-      });
+      const [followRecord, requestRecord] = await Promise.all([
+        Follow.findOne({
+          followerId: authUser._id,
+          followingId: user._id,
+        }).select('_id'),
+        FollowRequest.findOne({
+          requesterId: authUser._id,
+          recipientId: user._id,
+        }).select('_id'),
+      ]);
       isFollowing = Boolean(followRecord);
+      followRequestPending = !isFollowing && Boolean(requestRecord);
     }
 
     return NextResponse.json({
       ...userJson,
+      isPrivate: Boolean(user.isPrivate),
       isFollowing,
+      followRequestPending,
     });
   } catch (error: any) {
     return NextResponse.json(

@@ -29,6 +29,14 @@ export async function postVisibility(viewer: Types.ObjectId, audience: 'feed' | 
         .map(edge => edge.followerId)
     : [];
 
+  if (audience !== 'feed') {
+    const targetUser = await User.findById(audience).select('isPrivate').session(session ?? null).lean();
+    const isFollower = following.some(id => id.equals(audience));
+    if (targetUser?.isPrivate && !isFollower) {
+      return { status, authorId: audience, _id: { $in: [] } };
+    }
+  }
+
   return {
     status,
     $and: [notLocked],
@@ -47,7 +55,20 @@ export async function requirePost(id: Types.ObjectId, viewer: Types.ObjectId, se
     authorId: { $nin: await lockedAuthorIds(session) },
   }).session(session ?? null);
   if (!post) throw new ContentError(404, 'Không tìm thấy bài viết');
-  if (post.authorId.equals(viewer) || post.privacy === 'PUBLIC') return post;
+  if (post.authorId.equals(viewer)) return post;
+
+  const author = await User.findById(post.authorId).select('isPrivate').session(session ?? null).lean();
+  if (author?.isPrivate) {
+    const isFollower = Boolean(
+      await mongoose.connection.db!.collection<Follow>('follows').findOne(
+        { followerId: viewer, followingId: post.authorId },
+        { session, projection: { _id: 1 } }
+      )
+    );
+    if (!isFollower) throw new ContentError(404, 'Không tìm thấy bài viết');
+  }
+
+  if (post.privacy === 'PUBLIC') return post;
   if (post.privacy === 'FRIENDS') {
     const filter = await postVisibility(viewer, post.authorId, session);
     if (await Post.exists({ ...filter, _id: id }).session(session ?? null)) return post;

@@ -1,4 +1,4 @@
-import { UserRoundCheck, UsersRound } from 'lucide-react';
+import { Clock, UserRoundCheck, UsersRound } from 'lucide-react';
 import { useEffect } from 'react';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useAuth } from '../hooks/useAuth';
@@ -22,6 +22,8 @@ export function FollowButton({
 
   if (!me || me.id === user.id) return null;
 
+  const isFollowing = Boolean(user.isFollowing);
+  const isRequested = !isFollowing && Boolean(user.followRequestPending);
   const pending =
     (action.pending && follow.variables === user.id) || follow.isFollowingPending(user.id);
   const toggle = () => {
@@ -36,19 +38,21 @@ export function FollowButton({
     <div className={`flex max-w-44 shrink-0 flex-col items-end gap-2 ${className}`}>
       <Button
         type="button"
-        variant={user.isFollowing ? 'secondary' : 'primary'}
-        aria-pressed={user.isFollowing}
+        variant={isFollowing || isRequested ? 'secondary' : 'primary'}
+        aria-pressed={isFollowing || isRequested}
         loading={pending}
         onClick={toggle}
       >
         {showIcon &&
           !pending &&
-          (user.isFollowing ? (
+          (isFollowing ? (
             <UserRoundCheck className="size-4" />
+          ) : isRequested ? (
+            <Clock className="size-4" />
           ) : (
             <UsersRound className="size-4" />
           ))}
-        {user.isFollowing ? 'Following' : 'Follow'}
+        {isFollowing ? 'Following' : isRequested ? 'Requested' : 'Follow'}
       </Button>
       {action.error && follow.variables === user.id && (
         <ErrorNotice className="w-full break-words text-left" message={action.error} />

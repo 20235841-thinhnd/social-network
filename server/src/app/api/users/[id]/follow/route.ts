@@ -4,6 +4,7 @@ import { requireAuth } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
 import { Follow } from '@/models/Follow';
+import { FollowRequest } from '@/models/FollowRequest';
 import { createNotification } from '@/services/notificationService';
 
 export async function POST(
@@ -72,38 +73,76 @@ export async function POST(
 
       return NextResponse.json({
         isFollowing: false,
+        followRequestPending: false,
         followersCount: Math.max(0, updatedTarget?.followersCount ?? 0),
         message: 'Đã hủy theo dõi người dùng',
       });
-    } else {
-      // Follow
-      await Follow.create({
-        followerId: user!._id,
-        followingId: targetUser._id,
+    }
+
+    const existingRequest = await FollowRequest.findOne({
+      requesterId: user!._id,
+      recipientId: targetUser._id,
+    });
+
+    if (existingRequest) {
+      await FollowRequest.deleteOne({ _id: existingRequest._id });
+      return NextResponse.json({
+        isFollowing: false,
+        followRequestPending: false,
+        followersCount: Math.max(0, targetUser.followersCount ?? 0),
+        message: 'Đã hủy yêu cầu theo dõi',
+      });
+    }
+
+    if (targetUser.isPrivate) {
+      await FollowRequest.create({
+        requesterId: user!._id,
+        recipientId: targetUser._id,
       });
 
-      await User.findByIdAndUpdate(user!._id, { $inc: { followingCount: 1 } });
-      const updatedTarget = await User.findByIdAndUpdate(
-        targetUser._id,
-        { $inc: { followersCount: 1 } },
-        { new: true }
-      );
-
-      // Trigger Notification
       await createNotification({
         recipientId: targetUser._id,
         actorId: user!._id,
-        type: 'NEW_FOLLOWER',
-        message: 'đã bắt đầu theo dõi bạn',
-        targetUrl: `/profile/${user!.username || user!._id}`,
+        type: 'FOLLOW_REQUEST',
+        message: 'đã gửi yêu cầu theo dõi bạn',
+        targetUrl: '/notifications',
       });
 
       return NextResponse.json({
-        isFollowing: true,
-        followersCount: updatedTarget?.followersCount ?? 1,
-        message: 'Đã theo dõi người dùng thành công',
+        isFollowing: false,
+        followRequestPending: true,
+        followersCount: Math.max(0, targetUser.followersCount ?? 0),
+        message: 'Đã gửi yêu cầu theo dõi',
       });
     }
+
+    // Follow trực tiếp đối với tài khoản công khai
+    await Follow.create({
+      followerId: user!._id,
+      followingId: targetUser._id,
+    });
+
+    await User.findByIdAndUpdate(user!._id, { $inc: { followingCount: 1 } });
+    const updatedTarget = await User.findByIdAndUpdate(
+      targetUser._id,
+      { $inc: { followersCount: 1 } },
+      { new: true }
+    );
+
+    await createNotification({
+      recipientId: targetUser._id,
+      actorId: user!._id,
+      type: 'NEW_FOLLOWER',
+      message: 'đã bắt đầu theo dõi bạn',
+      targetUrl: `/profile/${user!.username || user!._id}`,
+    });
+
+    return NextResponse.json({
+      isFollowing: true,
+      followRequestPending: false,
+      followersCount: updatedTarget?.followersCount ?? 1,
+      message: 'Đã theo dõi người dùng thành công',
+    });
   } catch (error: any) {
     console.error('Error toggling follow:', error);
     return NextResponse.json(

@@ -1,5 +1,5 @@
 import { API_CONFIG } from '../../constants/config';
-import type { Paginated, UpdateProfileInput, User } from '../../types';
+import type { Paginated, UpdateProfileInput, User, UserSettings } from '../../types';
 import { normalizePage } from '../../utils/pagination';
 import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
@@ -42,5 +42,28 @@ export const usersApi = {
       params: { page, limit },
     });
     return mapPageResponse(data, mapUserResponse, page, limit);
+  },
+  getSettings: async (): Promise<UserSettings> => {
+    if (API_CONFIG.useMock) return mockApi.getSettings();
+    const { data } = await apiClient.get<UserSettings>('/users/me/settings');
+    return {
+      isPrivate: data.isPrivate === true,
+      emailNotifications: data.emailNotifications !== false,
+      pushNotifications: data.pushNotifications !== false,
+      darkMode: data.darkMode === true,
+    };
+  },
+  updateSettings: async (
+    input: Partial<UserSettings>
+  ): Promise<{ settings: UserSettings; user?: User }> => {
+    if (API_CONFIG.useMock) return mockApi.updateSettings(input);
+    const { data } = await apiClient.patch<{ settings: UserSettings; user?: unknown }>(
+      '/users/me/settings',
+      input
+    );
+    return {
+      settings: data.settings,
+      user: data.user ? mapUserResponse(data.user) : undefined,
+    };
   },
 };

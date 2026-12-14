@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User } from '@/models/User';
+import { getViewerRelationSets, serializeUserWithRelation } from '@/services/followService';
 
 export async function GET(req: NextRequest) {
-  const { errorResponse } = await requireAuth(req);
+  const { user: authUser, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
 
   const { searchParams } = new URL(req.url);
@@ -20,7 +21,14 @@ export async function GET(req: NextRequest) {
     }
 
     const users = await User.find(filter).limit(30).sort({ createdAt: -1 });
-    return NextResponse.json(users.map(u => u.toJSON()));
+    const { followingIds, pendingRequestIds } = await getViewerRelationSets(
+      authUser?._id,
+      users.map(u => u._id)
+    );
+
+    return NextResponse.json(
+      users.map(u => serializeUserWithRelation(u, followingIds, pendingRequestIds))
+    );
   } catch (error: any) {
     return NextResponse.json(
       { message: error.message || 'Lỗi khi tìm kiếm người dùng' },

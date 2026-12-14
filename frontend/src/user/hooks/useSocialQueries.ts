@@ -9,13 +9,14 @@ import {
 import { API_CONFIG } from '../constants/config';
 import { connectionPagesKey } from '../constants/queryKeys';
 import { commentsApi } from '../services/api/comments.api';
+import { followsApi } from '../services/api/follows.api';
 import { messagesApi } from '../services/api/messages.api';
 import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
 import { asApiError } from '../services/api/apiClient';
 import { usersApi } from '../services/api/users.api';
 import { authApi } from '../services/api/auth.api';
-import type { Paginated, Post, PostPrivacy, UpdateProfileInput, User } from '../types';
+import type { Paginated, Post, PostPrivacy, UpdateProfileInput, User, UserSettings } from '../types';
 import { assertPageProgress, nextPageParam } from '../utils/pagination';
 import {
   projectSocialPost,
@@ -175,6 +176,43 @@ export function useSearchUsers(query: string) {
 }
 export function useFollow() {
   return useFollowMutation();
+}
+export const useFollowRequests = () =>
+  useQuery({
+    queryKey: ['follow-requests'],
+    queryFn: followsApi.listRequests,
+  });
+export function useRespondFollowRequest() {
+  const client = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['follow-requests'] }),
+      client.invalidateQueries({ queryKey: ['notifications'] }),
+      refreshSocialReads(client),
+    ]);
+  return {
+    accept: useMutation({ mutationFn: followsApi.acceptRequest, onSuccess: refresh }),
+    reject: useMutation({ mutationFn: followsApi.rejectRequest, onSuccess: refresh }),
+  };
+}
+export const useUserSettings = () =>
+  useQuery({
+    queryKey: ['user-settings'],
+    queryFn: usersApi.getSettings,
+  });
+export function useUpdateUserSettings(onUserUpdated?: (user: User) => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<UserSettings>) => usersApi.updateSettings(input),
+    onSuccess: result => {
+      client.setQueryData(['user-settings'], result.settings);
+      if (result.user) {
+        syncProfileCache(client, result.user);
+        onUserUpdated?.(result.user);
+      }
+      void client.invalidateQueries({ queryKey: ['follow-requests'] });
+    },
+  });
 }
 export const useNotifications = (limit = 20, page = 1) =>
   useQuery({

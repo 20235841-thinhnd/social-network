@@ -8,9 +8,24 @@ export interface User {
   bio: string;
   location: string;
   role: 'user' | 'admin' | 'USER' | 'ADMIN';
+  isPrivate?: boolean;
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  followRequestPending?: boolean;
+}
+
+export interface UserSettings {
+  emailNotifications: boolean;
+  pushNotifications: boolean;
+  darkMode: boolean;
+  isPrivate: boolean;
+}
+
+export interface FollowRequest {
+  id: string;
+  requester: User;
+  createdAt: string;
 }
 
 export type PostAuthor = Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
@@ -49,7 +64,15 @@ export interface Notification {
     name: string;
     avatar?: string;
   };
-  type: 'POST_LIKE' | 'POST_COMMENT' | 'COMMENT_REPLY' | 'NEW_FOLLOWER' | 'SYSTEM';
+  type:
+    | 'POST_LIKE'
+    | 'POST_COMMENT'
+    | 'COMMENT_REPLY'
+    | 'NEW_FOLLOWER'
+    | 'FOLLOW_REQUEST'
+    | 'FOLLOW_ACCEPTED'
+    | 'SYSTEM'
+    | 'WARNING';
   message: string;
   createdAt: string;
   read: boolean;

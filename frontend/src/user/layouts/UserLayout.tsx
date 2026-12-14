@@ -6,15 +6,18 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  Moon,
   Search,
   Settings,
   ShieldCheck,
+  Sun,
   UserRound,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
+import { useTheme } from '../hooks/useTheme';
 import { useUnreadNotificationCount } from '../hooks/useSocialQueries';
 import { Avatar, Button } from '../components/ui';
 import { NotificationBell } from '../components/notifications/NotificationBell';
@@ -31,6 +34,7 @@ const navItems = [
 
 export function UserLayout() {
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const { data: unreadData } = useUnreadNotificationCount();
   const unread = unreadData?.count ?? 0;
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -131,6 +135,15 @@ export function UserLayout() {
           >
             <Search className="size-4" />
             <span className="hidden sm:inline">Search people</span>
+          </button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={isDark ? 'Light mode' : 'Dark mode'}
+            className="rounded-xl p-2.5 text-slate-600 transition hover:bg-slate-100"
+          >
+            {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </button>
           <NotificationBell />
           <div ref={accountRef} className="relative hidden sm:block">

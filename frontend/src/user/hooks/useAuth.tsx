@@ -6,6 +6,7 @@ import type { LoginInput, RegisterInput, User } from '../types';
 import { API_CONFIG } from '../constants/config';
 import { storageService } from '../../shared/services/storageService';
 import { resetSocialScope } from './socialCache';
+import { useTheme } from './useTheme';
 import { asApiError, getErrorMessage } from '../services/api/apiClient';
 import { Button, Card, ErrorNotice } from '../components/ui';
 
@@ -24,6 +25,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
+  const { isDark } = useTheme();
   const [user, setUser] = useState<User | null>(null);
   const [bootstrapError, setBootstrapError] = useState('');
   const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
@@ -117,26 +119,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {bootstrapError ? (
         <div className="user-app">
-          <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
-            <Card className="w-full max-w-md p-6">
-              <h1 className="text-xl font-bold text-slate-950">Reconnect to your circle</h1>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Your sign-in is saved. Try again when the server is available.
-              </p>
-              <ErrorNotice
-                className="mt-4"
-                message={bootstrapError}
-                onRetry={() => {
-                  setBootstrapError('');
-                  setBootstrapping(true);
-                  setBootstrapAttempt(attempt => attempt + 1);
-                }}
-              />
-              <Button variant="ghost" className="mt-4 w-full" onClick={value.logout}>
-                Sign in with another account
-              </Button>
-            </Card>
-          </main>
+          <div className={isDark ? 'dark circlo-dark' : ''}>
+            <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
+              <Card className="w-full max-w-md p-6">
+                <h1 className="text-xl font-bold text-slate-950">Reconnect to your circle</h1>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  Your sign-in is saved. Try again when the server is available.
+                </p>
+                <ErrorNotice
+                  className="mt-4"
+                  message={bootstrapError}
+                  onRetry={() => {
+                    setBootstrapError('');
+                    setBootstrapping(true);
+                    setBootstrapAttempt(attempt => attempt + 1);
+                  }}
+                />
+                <Button variant="ghost" className="mt-4 w-full" onClick={value.logout}>
+                  Sign in with another account
+                </Button>
+              </Card>
+            </main>
+          </div>
         </div>
       ) : (
         children

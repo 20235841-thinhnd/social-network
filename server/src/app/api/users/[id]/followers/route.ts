@@ -4,6 +4,7 @@ import { getAuthUser } from '@/middlewares/auth';
 import { connectDB } from '@/config/db';
 import { User, IUser } from '@/models/User';
 import { Follow } from '@/models/Follow';
+import { getViewerRelationSets, serializeUserWithRelation } from '@/services/followService';
 
 export async function GET(
   req: NextRequest,
@@ -31,6 +32,24 @@ export async function GET(
       return NextResponse.json({ message: 'Không tìm thấy người dùng' }, { status: 404 });
     }
 
+    if (targetUser.isPrivate) {
+      const isSelf = currentAuthUser && currentAuthUser._id.toString() === targetUser._id.toString();
+      const isFollower =
+        currentAuthUser &&
+        Boolean(
+          await Follow.exists({
+            followerId: currentAuthUser._id,
+            followingId: targetUser._id,
+          })
+        );
+      if (!isSelf && !isFollower) {
+        return NextResponse.json(
+          { message: 'Tài khoản này đang ở chế độ riêng tư' },
+          { status: 403 }
+        );
+      }
+    }
+
     const total = await Follow.countDocuments({ followingId: targetUser._id });
     const follows = await Follow.find({ followingId: targetUser._id })
       .sort({ createdAt: -1 })
@@ -38,37 +57,18 @@ export async function GET(
       .limit(limit)
       .populate<{ followerId: IUser }>('followerId');
 
-    // Check which users currentAuthUser is following
-    let currentFollowingIds = new Set<string>();
-    if (currentAuthUser) {
-      const followerIds = follows.map(f => f.followerId?._id).filter(Boolean);
-      const authFollows = await Follow.find({
-        followerId: currentAuthUser._id,
-        followingId: { $in: followerIds },
-      }).select('followingId');
-      currentFollowingIds = new Set(authFollows.map(f => f.followingId.toString()));
-    }
-
-    const data = follows
+    const followers = follows
       .filter(f => f.followerId && f.followerId.status !== 'LOCKED')
-      .map(f => {
-        const u = f.followerId;
-        const uId = u._id ? u._id.toString() : u.id;
-        return {
-          id: uId,
-          name: u.name,
-          username: u.username,
-          email: u.email,
-          avatar: u.avatar || '',
-          cover: u.cover || '',
-          bio: u.bio || '',
-          location: '',
-          role: u.role || 'USER',
-          followersCount: u.followersCount || 0,
-          followingCount: u.followingCount || 0,
-          isFollowing: currentFollowingIds.has(uId),
-        };
-      });
+      .map(f => f.followerId);
+
+    const { followingIds, pendingRequestIds } = await getViewerRelationSets(
+      currentAuthUser?._id,
+      followers.map(u => u._id)
+    );
+
+    const data = followers.map(u =>
+      serializeUserWithRelation(u, followingIds, pendingRequestIds)
+    );
 
     return NextResponse.json({
       data,
