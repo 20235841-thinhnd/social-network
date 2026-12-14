@@ -75,11 +75,13 @@ Tạo **Web Service** với runtime **Node** và cấu hình như sau.
 | Thiết lập | Giá trị |
 | --- | --- |
 | Root Directory | `server` |
-| Build Command | `npm ci --include=dev --legacy-peer-deps && npm run build` |
+| Build Command | `npm install --include=dev && npm run build` |
 | Start Command | `npm start` |
 | Health Check Path | `/` |
 
-Trong **Environment**, đặt `NODE_ENV` thành `production` và `HOSTNAME` thành `0.0.0.0`. Server đọc `PORT` do Render cấp. Điền `MONGODB_URI`, `JWT_SECRET` và `FRONTEND_URL` của môi trường deploy. `npm start` chạy cả Next.js và Socket.io. Lệnh cài đặt giữ `tsx` và TypeScript trong `devDependencies` để phục vụ build và khởi động server.
+Trong **Environment**, đặt `NODE_ENV` thành `production`. Server lắng nghe trên `0.0.0.0` và dùng `PORT` do Render cấp. Điền `MONGODB_URI`, `JWT_SECRET` và `FRONTEND_URL` của môi trường deploy. `npm start` chạy cả Next.js và Socket.io từ bản build production. Lệnh cài đặt giữ `tsx` và TypeScript để phục vụ build và khởi động server.
+
+Nếu Render trả `502 Bad Gateway`, xem **Logs** của backend để xác nhận Render chạy `npm start` và server ghi `production` cùng địa chỉ `0.0.0.0:<port>`. Dòng `Compiling / ...` xuất hiện khi server chạy ở chế độ development. Mở `/api/doc` để kiểm tra backend có phản hồi HTTP `200` trước khi thử lại API đăng nhập.
 
 Nếu thấy `non-standard NODE_ENV` rồi lỗi `<Html>` khi prerender `/404` hoặc `/500`, hãy kiểm tra giá trị `NODE_ENV` trên Render. `NODE_ENV=development` có thể làm `next build` lỗi khi tạo trang lỗi mặc định. Script `npm run build` bỏ giá trị `NODE_ENV` kế thừa để Next.js chọn chế độ build phù hợp. Cấu hình `outputFileTracingRoot` trong `next.config.mjs` giới hạn vùng dò tệp của backend trong `server/`.
 
