@@ -97,7 +97,7 @@ export function mapCommentResponse(value: unknown): Comment {
     createdAt: text(comment.createdAt),
     ...(typeof comment.editedAt === 'string' ? { editedAt: comment.editedAt } : {}),
     likesCount: count(comment.likesCount),
-    // BE 2 does not return the viewer's like state on reads yet. Keep it unknown.
+    // Keep the like state unknown when the server does not provide it.
     ...(typeof comment.isLiked === 'boolean' ? { isLiked: comment.isLiked } : {}),
     replies: mapListResponse(comment.replies ?? [], mapCommentResponse),
   };

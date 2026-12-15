@@ -60,13 +60,13 @@ export function SearchPage() {
       )}
       <div className="space-y-3">
         {results.data?.map(user => (
-          <Card key={user.id} className="flex items-center gap-3 p-4">
+          <Card key={user.id} className="flex flex-wrap items-center gap-3 p-4">
             <Link to={`/profile/${user.id}`}>
               <Avatar src={user.avatar} name={user.name} size="lg" />
             </Link>
-            <Link to={`/profile/${user.id}`} className="min-w-0 flex-1">
+            <Link to={`/profile/${user.id}`} className="min-w-28 flex-1">
               <h2 className="truncate font-bold text-slate-900">{user.name}</h2>
-              <p className="text-sm text-slate-500">@{user.username}</p>
+              <p className="truncate text-sm text-slate-500">@{user.username}</p>
               <p className="mt-1 truncate text-xs text-slate-500">{user.bio}</p>
             </Link>
             <div className="flex flex-wrap items-center gap-2">

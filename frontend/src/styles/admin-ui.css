@@ -448,3 +448,113 @@
     flex: 1 1 0;
   }
 }
+
+/* Admin navigation and compact screens. */
+.shell > aside {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shell > main,
+.shell .page,
+.shell .page > * {
+  min-width: 0;
+}
+.shell .admin-return {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.shell .admin-return svg {
+  width: 16px;
+  height: 16px;
+}
+.shell .admin-return:focus-visible {
+  outline: 3px solid #8b7cf0;
+  outline-offset: 2px;
+}
+.shell .table {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 800px) {
+  .shell,
+  .shell > main,
+  .shell .page {
+    width: 100%;
+    max-width: 100%;
+  }
+  .shell > main {
+    margin-left: 0;
+  }
+  .shell .charts,
+  .shell .charts .card {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .shell > main > header {
+    gap: 8px;
+  }
+  .shell > main > header > div:first-of-type {
+    min-width: 0;
+    flex: 1;
+  }
+  .shell > main > header h3 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shell .head-actions {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .shell .admin-return span {
+    display: none;
+  }
+  .shell .admin-return {
+    width: 38px;
+    padding: 0;
+  }
+  .shell .chat-panel {
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .shell .toolbar > div,
+  .shell .toolbar select {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .shell .dashboard-toolbar > label {
+    min-width: 0;
+  }
+  .shell .adm-table-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .shell .adm-detail-actions {
+    position: static;
+  }
+  .shell .admin-popup {
+    width: min(278px, calc(100vw - 24px));
+  }
+  .shell .modal-bg {
+    padding: 12px;
+  }
+  .shell .modal {
+    max-height: calc(100dvh - 24px);
+  }
+}

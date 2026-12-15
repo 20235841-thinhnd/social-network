@@ -57,7 +57,7 @@ export function HomePage() {
     <div className="mx-auto max-w-2xl space-y-5 pb-20 lg:pb-0">
       <PageHeader
         title="Your feed"
-        description="Fresh updates from people you follow."
+        description="Discover public posts and updates from your circle."
         action={
           <Button
             type="button"

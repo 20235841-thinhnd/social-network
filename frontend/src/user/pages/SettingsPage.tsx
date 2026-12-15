@@ -1,6 +1,7 @@
 import { BellRing, LockKeyhole, Moon, Save, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, PageHeader } from '../components/ui';
+import { useTheme } from '../../shared/theme/ThemeProvider';
 
 function Toggle({
   enabled,
@@ -25,11 +26,11 @@ function Toggle({
 }
 
 export function SettingsPage() {
+  const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState({
     email: true,
     push: true,
     private: false,
-    dark: false,
   });
   const [saved, setSaved] = useState(false);
   const rows = [
@@ -55,7 +56,7 @@ export function SettingsPage() {
       key: 'dark' as const,
       icon: Moon,
       title: 'Dark mode',
-      description: 'Prepared for a future theme implementation.',
+      description: 'Switch between light and dark appearance on this device.',
     },
   ];
   return (
@@ -72,8 +73,8 @@ export function SettingsPage() {
               <p className="mt-0.5 text-xs leading-5 text-slate-500">{description}</p>
             </div>
             <Toggle
-              enabled={settings[key]}
-              setEnabled={value => setSettings({ ...settings, [key]: value })}
+              enabled={key === 'dark' ? theme === 'dark' : settings[key]}
+              setEnabled={value => key === 'dark' ? setTheme(value ? 'dark' : 'light') : setSettings({ ...settings, [key]: value })}
             />
           </div>
         ))}

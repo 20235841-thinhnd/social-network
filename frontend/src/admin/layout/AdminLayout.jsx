@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import {
   Bell,
   LogOut,
@@ -11,12 +12,14 @@ import {
   Bot,
   UserRound,
   KeyRound,
+  ArrowLeft,
 } from 'lucide-react';
 import { adminMenu } from '../config/adminMenu';
 import CircloLogo from '../../shared/components/CircloLogo';
 import { useAuth } from '../../user/hooks/useAuth';
 import { initials } from '../services/mappers';
 import { useAdminReports } from '../services/useAdminData';
+import { ThemeToggle } from '../../shared/theme/ThemeToggle';
 export default function AdminLayout({ page, setPage, onLogout, children }) {
   const [sidebar, setSidebar] = useState(false),
     [popup, setPopup] = useState(false),
@@ -29,12 +32,20 @@ export default function AdminLayout({ page, setPage, onLogout, children }) {
   // Chuông thông báo của admin = các báo cáo vi phạm đang chờ xử lý.
   const pendingReports = (useAdminReports().data ?? []).filter(x => x.statusCode === 'PENDING');
   const unread = pendingReports.length;
+  useEffect(() => {
+    if (!sidebar) return;
+    const onKeyDown = event => {
+      if (event.key === 'Escape') setSidebar(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebar]);
   return (
     <div className="shell">
-      <aside className={sidebar ? 'open' : ''}>
+      <aside id="admin-navigation" className={sidebar ? 'open' : ''}>
         <div className="brand">
           <CircloLogo light />
-          <button onClick={() => setSidebar(false)}>
+          <button onClick={() => setSidebar(false)} aria-label="Đóng menu quản trị">
             <X />
           </button>
         </div>
@@ -62,7 +73,7 @@ export default function AdminLayout({ page, setPage, onLogout, children }) {
       </aside>
       <main>
         <header>
-          <button className="hamb" onClick={() => setSidebar(true)}>
+          <button className="hamb" onClick={() => setSidebar(true)} aria-label="Mở menu quản trị" aria-expanded={sidebar} aria-controls="admin-navigation">
             <Menu />
           </button>
           <div>
@@ -76,11 +87,16 @@ export default function AdminLayout({ page, setPage, onLogout, children }) {
             </h3>
           </div>
           <div className="head-actions">
+            <Link className="admin-return" to="/" aria-label="Quay về trang người dùng">
+              <ArrowLeft aria-hidden="true" />
+              <span>Về trang người dùng</span>
+            </Link>
             <label className="global-search">
               <Search />
               <input placeholder="Tìm kiếm nhanh..." />
               <kbd>⌘ K</kbd>
             </label>
+            <ThemeToggle />
             <button className="bell" onClick={() => setPopup(!popup)}>
               <Bell />
               {unread > 0 && <i>{unread}</i>}

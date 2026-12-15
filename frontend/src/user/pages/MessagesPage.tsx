@@ -133,8 +133,8 @@ export function MessagesPage() {
           }
         />
       ) : (
-        <div className="grid min-h-[620px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[280px_1fr]">
-        <aside className={`${active ? 'hidden md:block' : ''} border-r border-slate-200`}>
+        <div className="grid h-[min(620px,calc(100dvh-13rem))] min-h-[320px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[280px_minmax(0,1fr)]">
+        <aside className={`${active ? 'hidden md:block' : ''} min-h-0 overflow-y-auto border-r border-slate-200`}>
           <div className="border-b border-slate-100 p-4 text-xs font-bold uppercase tracking-wider text-slate-400">
             Conversations
           </div>
@@ -160,7 +160,7 @@ export function MessagesPage() {
           ))}
         </aside>
         {active ? (
-          <section className="flex min-w-0 flex-col">
+          <section className="flex min-h-0 min-w-0 flex-col">
             <header className="flex items-center gap-3 border-b border-slate-200 p-4">
               <button
                 className="mr-1 text-sm text-violet-600 md:hidden"
@@ -169,12 +169,13 @@ export function MessagesPage() {
                 Back
               </button>
               <Avatar src={active.participant.avatar} name={active.participant.name} />
-              <div>
-                <strong className="text-sm">{active.participant.name}</strong>
-                <p className="text-xs text-emerald-600">Active recently</p>
+              <div className="min-w-0">
+                <strong className="block truncate text-sm">{active.participant.name}</strong>
+                <p className="truncate text-xs text-slate-500">@{active.participant.username}</p>
               </div>
             </header>
-            <div className="flex flex-1 flex-col justify-end gap-3 overflow-y-auto bg-slate-50/60 p-4 sm:p-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-slate-50/60 p-4 sm:p-6">
+              <div className="mt-auto" />
               {active.messages.map(message => {
                 const mine = message.senderId === user?.id;
                 return (
@@ -185,7 +186,7 @@ export function MessagesPage() {
                     <div
                       className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-5 ${mine ? 'rounded-br-md bg-violet-600 text-white' : 'rounded-bl-md bg-white text-slate-700 shadow-sm'}`}
                     >
-                      <p>{message.content}</p>
+                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
                       <span
                         className={`mt-1 block text-[10px] ${mine ? 'text-violet-200' : 'text-slate-400'}`}
                       >

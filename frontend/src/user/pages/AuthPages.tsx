@@ -19,6 +19,7 @@ import { loginDestination } from '../utils/authRedirect';
 import { API_CONFIG } from '../constants/config';
 import { authApi } from '../services/api/auth.api';
 import type { ForgotPasswordResponse } from '../types';
+import { ThemeToggle } from '../../shared/theme/ThemeToggle';
 
 function AuthShell({
   eyebrow,
@@ -52,7 +53,8 @@ function AuthShell({
         </div>
         <p className="relative text-sm text-slate-500">A thoughtfully simple social network.</p>
       </aside>
-      <section className="flex items-center justify-center p-6 sm:p-10">
+      <section className="relative flex items-center justify-center p-6 sm:p-10">
+        <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="w-full max-w-md">
           <Link
             to="/"
