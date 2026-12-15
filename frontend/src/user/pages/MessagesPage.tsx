@@ -1,38 +1,139 @@
-import { MessageCircle, Send } from 'lucide-react';
+import { MessageCircle, Plus, Search, Send, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Avatar, EmptyState, LoadingState, PageHeader } from '../components/ui';
+import { useSearchParams } from 'react-router';
+import { Avatar, Button, EmptyState, Input, LoadingState, PageHeader } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
-import { useConversations, useSendMessage } from '../hooks/useSocialQueries';
+import {
+  useConversations,
+  useMarkConversationRead,
+  useSearchUsers,
+  useSendMessage,
+  useStartConversation,
+} from '../hooks/useSocialQueries';
 
 export function MessagesPage() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data, isLoading } = useConversations();
-  const [activeId, setActiveId] = useState('');
+  const [activeId, setActiveId] = useState(() => searchParams.get('conversationId') ?? '');
   const [text, setText] = useState('');
+  const [showNewChat, setShowNewChat] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
+  const searchResults = useSearchUsers(userQuery);
+  const startConversation = useStartConversation();
+  const markRead = useMarkConversationRead();
   const send = useSendMessage();
+
   useEffect(() => {
-    if (!activeId && data?.[0]) setActiveId(data[0].id);
-  }, [data, activeId]);
+    const paramId = searchParams.get('conversationId');
+    if (paramId && paramId !== activeId) {
+      setActiveId(paramId);
+    } else if (!activeId && data?.[0]) {
+      setActiveId(data[0].id);
+    }
+  }, [data, activeId, searchParams]);
+
   const active = data?.find(item => item.id === activeId);
+
+  useEffect(() => {
+    if (active && active.unreadCount > 0 && !markRead.isPending) {
+      markRead.mutate(active.id);
+    }
+  }, [active?.id, active?.unreadCount]);
+
+  const handleStartChat = async (recipientId: string) => {
+    const conversation = await startConversation.mutateAsync(recipientId);
+    setShowNewChat(false);
+    setUserQuery('');
+    setActiveId(conversation.id);
+    setSearchParams({ conversationId: conversation.id }, { replace: true });
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim() || !active) return;
     await send.mutateAsync({ conversationId: active.id, content: text.trim() });
     setText('');
   };
+
   if (isLoading) return <LoadingState label="Loading conversations…" />;
-  if (!data?.length)
-    return (
-      <EmptyState
-        icon={<MessageCircle />}
-        title="No messages yet"
-        description="When you start a conversation, it will appear here."
-      />
-    );
+
   return (
     <div className="pb-20 lg:pb-0">
-      <PageHeader title="Messages" description="Stay close to your circle." />
-      <div className="grid min-h-[620px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[280px_1fr]">
+      <PageHeader
+        title="Messages"
+        description="Stay close to your circle."
+        action={
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => setShowNewChat(current => !current)}
+          >
+            {showNewChat ? <X className="size-4" /> : <Plus className="size-4" />}
+            {showNewChat ? 'Close' : 'New chat'}
+          </Button>
+        }
+      />
+
+      {showNewChat && (
+        <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="relative mb-3">
+            <Search className="absolute left-3.5 top-3 size-4 text-slate-400" />
+            <Input
+              autoFocus
+              value={userQuery}
+              onChange={e => setUserQuery(e.target.value)}
+              placeholder="Search people by name or username to start chatting…"
+              className="pl-10"
+            />
+          </div>
+          {searchResults.isLoading && <p className="text-xs text-slate-500">Searching…</p>}
+          {userQuery.trim() && !searchResults.isLoading && (
+            <div className="max-h-60 space-y-1.5 overflow-y-auto">
+              {searchResults.data
+                ?.filter(u => u.id !== user?.id)
+                .map(candidate => (
+                  <button
+                    key={candidate.id}
+                    type="button"
+                    disabled={startConversation.isPending}
+                    onClick={() => void handleStartChat(candidate.id)}
+                    className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition hover:bg-violet-50"
+                  >
+                    <Avatar src={candidate.avatar} name={candidate.name} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate text-sm text-slate-900">
+                        {candidate.name}
+                      </strong>
+                      <span className="block truncate text-xs text-slate-500">
+                        @{candidate.username}
+                      </span>
+                    </span>
+                    <span className="text-xs font-semibold text-violet-600">Message</span>
+                  </button>
+                ))}
+              {searchResults.data?.filter(u => u.id !== user?.id).length === 0 && (
+                <p className="py-2 text-center text-xs text-slate-500">No users found.</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!data?.length ? (
+        <EmptyState
+          icon={<MessageCircle />}
+          title="No messages yet"
+          description="Start a conversation with someone from your network."
+          action={
+            <Button type="button" onClick={() => setShowNewChat(true)}>
+              <Plus className="size-4" />
+              Start a conversation
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid min-h-[620px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[280px_1fr]">
         <aside className={`${active ? 'hidden md:block' : ''} border-r border-slate-200`}>
           <div className="border-b border-slate-100 p-4 text-xs font-bold uppercase tracking-wider text-slate-400">
             Conversations
@@ -119,7 +220,8 @@ export function MessagesPage() {
             <p className="text-sm text-slate-500">Choose a conversation</p>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

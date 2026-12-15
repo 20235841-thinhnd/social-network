@@ -10,12 +10,13 @@ import {
   Settings,
   ShieldCheck,
   UserRound,
+  UsersRound,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
-import { useUnreadNotificationCount } from '../hooks/useSocialQueries';
+import { useConversations, useUnreadNotificationCount } from '../hooks/useSocialQueries';
 import { Avatar, Button } from '../components/ui';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { BookmarksProvider } from '../hooks/useBookmarks';
@@ -23,6 +24,7 @@ import { BookmarksProvider } from '../hooks/useBookmarks';
 const navItems = [
   { to: '/', label: 'Home', icon: Home },
   { to: '/search', label: 'Search', icon: Search },
+  { to: '/friends', label: 'Friends', icon: UsersRound },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/messages', label: 'Messages', icon: MessageCircle },
   { to: '/saved', label: 'Saved posts', icon: Bookmark },
@@ -32,7 +34,10 @@ const navItems = [
 export function UserLayout() {
   const { user, logout } = useAuth();
   const { data: unreadData } = useUnreadNotificationCount();
+  const { data: conversations } = useConversations();
   const unread = unreadData?.count ?? 0;
+  const unreadMessages =
+    conversations?.reduce((sum, item) => sum + (item.unreadCount || 0), 0) ?? 0;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -66,6 +71,12 @@ export function UserLayout() {
                 <span className="absolute -right-2 -top-2 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] text-white">
                   {unread}
                 </span>
+              )}
+              {label === 'Messages' && unreadMessages > 0 && (
+                <span
+                  aria-label="Unread messages"
+                  className="absolute -right-1 -top-1 size-2.5 rounded-full bg-rose-500 ring-2 ring-white"
+                />
               )}
             </span>
             {label}
@@ -212,7 +223,7 @@ export function UserLayout() {
         </div>
       )}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-slate-200 bg-white px-2 lg:hidden">
-        {navItems.slice(0, 4).map(({ to, label, icon: Icon }) => (
+        {navItems.slice(0, 5).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -225,6 +236,12 @@ export function UserLayout() {
             {label}
             {label === 'Notifications' && unread > 0 && (
               <span className="absolute right-2 top-0 size-2 rounded-full bg-rose-500" />
+            )}
+            {label === 'Messages' && unreadMessages > 0 && (
+              <span
+                aria-label="Unread messages"
+                className="absolute right-2 top-0 size-2 rounded-full bg-rose-500"
+              />
             )}
           </NavLink>
         ))}

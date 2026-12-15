@@ -32,6 +32,7 @@ const count = (value: unknown) =>
 
 export function mapUserResponse(value: unknown): User {
   const user = record(value);
+  const friendshipStatus = user.friendshipStatus;
   return {
     id: idOf(user),
     name: text(user.name, 'User'),
@@ -45,6 +46,12 @@ export function mapUserResponse(value: unknown): User {
     followersCount: count(user.followersCount),
     followingCount: count(user.followingCount),
     isFollowing: user.isFollowing === true,
+    ...(friendshipStatus === 'NONE' ||
+    friendshipStatus === 'PENDING_SENT' ||
+    friendshipStatus === 'PENDING_RECEIVED' ||
+    friendshipStatus === 'FRIENDS'
+      ? { friendshipStatus }
+      : {}),
   };
 }
 
@@ -90,7 +97,7 @@ export function mapCommentResponse(value: unknown): Comment {
     createdAt: text(comment.createdAt),
     ...(typeof comment.editedAt === 'string' ? { editedAt: comment.editedAt } : {}),
     likesCount: count(comment.likesCount),
-    // BE 2 does not return the viewer's like state on reads yet. Keep it unknown.
+    // Keep the like state unknown when the server does not provide it.
     ...(typeof comment.isLiked === 'boolean' ? { isLiked: comment.isLiked } : {}),
     replies: mapListResponse(comment.replies ?? [], mapCommentResponse),
   };

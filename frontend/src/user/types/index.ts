@@ -1,3 +1,5 @@
+export type FriendshipStatus = 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS';
+
 export interface User {
   id: string;
   name: string;
@@ -11,6 +13,7 @@ export interface User {
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  friendshipStatus?: FriendshipStatus;
 }
 
 export type PostAuthor = Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
@@ -49,7 +52,16 @@ export interface Notification {
     name: string;
     avatar?: string;
   };
-  type: 'POST_LIKE' | 'POST_COMMENT' | 'COMMENT_REPLY' | 'NEW_FOLLOWER' | 'SYSTEM';
+  type:
+    | 'POST_LIKE'
+    | 'POST_COMMENT'
+    | 'COMMENT_REPLY'
+    | 'NEW_FOLLOWER'
+    | 'FRIEND_REQUEST'
+    | 'FRIEND_ACCEPTED'
+    | 'FRIEND_REMOVED'
+    | 'SYSTEM'
+    | 'WARNING';
   message: string;
   createdAt: string;
   read: boolean;

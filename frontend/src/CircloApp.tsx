@@ -13,6 +13,7 @@ import {
 } from './user/pages/AuthPages';
 import { HomePage } from './user/pages/HomePage';
 import { ConnectionsPage } from './user/pages/ConnectionsPage';
+import { FriendsPage } from './user/pages/FriendsPage';
 import { MessagesPage } from './user/pages/MessagesPage';
 import { NotificationsPage } from './user/pages/NotificationsPage';
 import { EditProfilePage, ProfilePage } from './user/pages/ProfilePages';
@@ -98,6 +99,7 @@ const router = createBrowserRouter([
               { path: '/profile/:id/followers', element: <ConnectionsPage type="followers" /> },
               { path: '/profile/:id/following', element: <ConnectionsPage type="following" /> },
               { path: '/search', Component: SearchPage },
+              { path: '/friends', Component: FriendsPage },
               { path: '/notifications', Component: NotificationsPage },
               { path: '/messages', Component: MessagesPage },
               { path: '/settings', Component: SettingsPage },

@@ -1,17 +1,18 @@
 import { createServer } from 'http';
 import { loadEnvConfig } from '@next/env';
-import next from 'next';
 
 const isProd = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
 const dev = !isProd;
+if (isProd) Object.assign(process.env, { NODE_ENV: 'production' });
 
 // Nạp .env.local / .env giống hệt Next.js trước khi khởi tạo DB, Redis và Socket.io
 loadEnvConfig(process.cwd(), dev);
 
-const hostname = process.env.HOSTNAME || '0.0.0.0';
+const hostname = '0.0.0.0';
 const port = parseInt(process.env.PORT || '5000', 10);
 
 async function bootstrap() {
+  const { default: next } = await import('next');
   const app = next({ dev, hostname, port });
   const handle = app.getRequestHandler();
 
@@ -26,9 +27,9 @@ async function bootstrap() {
   const io = await initSocketServer(httpServer);
 
   httpServer.listen(port, hostname, () => {
-    const displayHost = hostname === '0.0.0.0' ? 'localhost' : hostname;
-    console.log(`🚀 Circlo Server (Next.js + Socket.io) ready at http://${displayHost}:${port}`);
-    console.log(`📡 Socket.io Gateway listening at ws://${displayHost}:${port}/socket.io`);
+    const mode = dev ? 'development' : 'production';
+    console.log(`🚀 Circlo Server (Next.js + Socket.io, ${mode}) listening on http://${hostname}:${port}`);
+    console.log(`📡 Socket.io Gateway listening at ws://${hostname}:${port}/socket.io`);
   });
 
   const shutdown = (signal: string) => {

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "dev:next": "next dev -p 5000",
-    "build": "next build",
+    "build": "node scripts/build.js",
     "start": "tsx server.ts --prod",
     "start:next": "next start -p 5000",
     "lint": "next lint",

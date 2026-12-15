@@ -234,10 +234,12 @@ export function EmptyState({
   icon,
   title,
   description,
+  action,
 }: {
   icon: ReactNode;
   title: string;
   description: string;
+  action?: ReactNode;
 }) {
   return (
     <Card className="flex flex-col items-center p-10 text-center">
@@ -246,6 +248,7 @@ export function EmptyState({
       </span>
       <h3 className="font-bold text-slate-900">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </Card>
   );
 }

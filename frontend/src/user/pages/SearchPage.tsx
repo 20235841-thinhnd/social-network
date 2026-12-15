@@ -11,6 +11,7 @@ import {
   PageHeader,
 } from '../components/ui';
 import { FollowButton } from '../components/FollowButton';
+import { FriendButton } from '../components/FriendButton';
 import { useSearchUsers } from '../hooks/useSocialQueries';
 import { getErrorMessage } from '../services/api/apiClient';
 
@@ -68,7 +69,10 @@ export function SearchPage() {
               <p className="text-sm text-slate-500">@{user.username}</p>
               <p className="mt-1 truncate text-xs text-slate-500">{user.bio}</p>
             </Link>
-            <FollowButton user={user} />
+            <div className="flex flex-wrap items-center gap-2">
+              <FriendButton user={user} />
+              <FollowButton user={user} />
+            </div>
           </Card>
         ))}
       </div>

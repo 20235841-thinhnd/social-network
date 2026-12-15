@@ -1,4 +1,4 @@
-import { Camera, MapPin, Pencil, Trash2, UsersRound } from 'lucide-react';
+import { Camera, MapPin, MessageCircle, Pencil, Trash2, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -22,10 +22,17 @@ import {
 } from '../components/ui';
 import { PostCard } from '../components/PostCard';
 import { FollowButton } from '../components/FollowButton';
+import { FriendButton } from '../components/FriendButton';
 import { useAuth } from '../hooks/useAuth';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { useImageSelection } from '../hooks/useImageSelection';
-import { useConnections, useUpdateProfile, useUser, useUserPosts } from '../hooks/useSocialQueries';
+import {
+  useConnections,
+  useStartConversation,
+  useUpdateProfile,
+  useUser,
+  useUserPosts,
+} from '../hooks/useSocialQueries';
 import type { UpdateProfileInput } from '../types';
 import { asApiError, getErrorMessage } from '../services/api/apiClient';
 import { formatImageSize, prepareImageValue } from '../services/media/images';
@@ -41,8 +48,10 @@ import {
 
 export function ProfilePage() {
   const { user: me } = useAuth();
+  const navigate = useNavigate();
   const id = useParams().id ?? me?.id ?? '';
   const profile = useUser(id);
+  const startConversation = useStartConversation();
   const posts = useUserPosts(id);
   const location = useLocation();
   const scrolledTo = useRef('');
@@ -121,7 +130,23 @@ export function ProfilePage() {
                 </Button>
               </Link>
             ) : (
-              <FollowButton key={user.id} user={user} showIcon />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={startConversation.isPending}
+                  onClick={() =>
+                    void startConversation.mutateAsync(user.id).then(conv => {
+                      navigate(`/messages?conversationId=${encodeURIComponent(conv.id)}`);
+                    })
+                  }
+                >
+                  <MessageCircle className="size-4" />
+                  Message
+                </Button>
+                <FriendButton user={user} />
+                <FollowButton key={user.id} user={user} showIcon />
+              </div>
             )}
           </div>
           <h1 className="mt-4 break-words text-2xl font-bold text-slate-950">{user.name}</h1>

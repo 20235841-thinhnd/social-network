@@ -9,6 +9,7 @@ import {
 import { API_CONFIG } from '../constants/config';
 import { connectionPagesKey } from '../constants/queryKeys';
 import { commentsApi } from '../services/api/comments.api';
+import { friendsApi } from '../services/api/friends.api';
 import { messagesApi } from '../services/api/messages.api';
 import { notificationsApi } from '../services/api/notifications.api';
 import { postsApi } from '../services/api/posts.api';
@@ -180,11 +181,13 @@ export const useNotifications = (limit = 20, page = 1) =>
   useQuery({
     queryKey: ['notifications', page, limit],
     queryFn: () => notificationsApi.list(page, limit),
+    refetchInterval: 5000,
   });
 export const useUnreadNotificationCount = () =>
   useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: notificationsApi.unreadCount,
+    refetchInterval: 5000,
   });
 export function useNotificationActions() {
   const client = useQueryClient();
@@ -195,7 +198,62 @@ export function useNotificationActions() {
   };
 }
 export const useConversations = () =>
-  useQuery({ queryKey: ['conversations'], queryFn: messagesApi.list });
+  useQuery({
+    queryKey: ['conversations'],
+    queryFn: messagesApi.list,
+    refetchInterval: 4000,
+  });
+export function useStartConversation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (recipientId: string) => messagesApi.start(recipientId),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['conversations'] }),
+  });
+}
+export function useMarkConversationRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => messagesApi.markRead(conversationId),
+    onMutate: async (conversationId: string) => {
+      client.setQueryData<Array<{ id: string; unreadCount: number }>>(
+        ['conversations'],
+        current =>
+          current?.map(item =>
+            item.id === conversationId ? { ...item, unreadCount: 0 } : item
+          )
+      );
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['conversations'] }),
+  });
+}
+export const useFriends = () => useQuery({ queryKey: ['friends'], queryFn: friendsApi.list });
+export const useFriendRequests = () =>
+  useQuery({ queryKey: ['friend-requests'], queryFn: friendsApi.requests });
+export function useFriendActions() {
+  const client = useQueryClient();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['friends'] });
+    void client.invalidateQueries({ queryKey: ['friend-requests'] });
+    void client.invalidateQueries({ queryKey: ['user'] });
+    void client.invalidateQueries({ queryKey: ['users-search'] });
+    void client.invalidateQueries({ queryKey: ['feed'] });
+  };
+  return {
+    sendRequest: useMutation({
+      mutationFn: (recipientId: string) => friendsApi.sendRequest(recipientId),
+      onSuccess: refresh,
+    }),
+    respond: useMutation({
+      mutationFn: ({ requesterId, action }: { requesterId: string; action: 'ACCEPT' | 'REJECT' }) =>
+        friendsApi.respond(requesterId, action),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (userId: string) => friendsApi.remove(userId),
+      onSuccess: refresh,
+    }),
+  };
+}
 export function useSendMessage() {
   const client = useQueryClient();
   return useMutation({
