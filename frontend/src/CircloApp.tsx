@@ -22,6 +22,7 @@ import { SettingsPage } from './user/pages/SettingsPage';
 import { NotFoundPage } from './user/pages/NotFoundPage';
 import { SavedPostsPage } from './user/pages/SavedPostsPage';
 import { PostPage } from './user/pages/PostPage';
+import { ThemeProvider } from './shared/theme/ThemeProvider';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
@@ -114,10 +115,12 @@ const router = createBrowserRouter([
 
 export default function CircloApp() {
   return (
-    <QueryClientProvider client={client}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

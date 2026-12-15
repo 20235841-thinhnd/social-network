@@ -49,6 +49,8 @@ import {
 export function ProfilePage() {
   const { user: me } = useAuth();
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const startMessage = useAsyncAction();
   const id = useParams().id ?? me?.id ?? '';
   const profile = useUser(id);
   const startConversation = useStartConversation();
@@ -90,6 +92,14 @@ export function ProfilePage() {
     );
   const user = profile.data;
   const own = me?.id === user.id;
+  const openConversation = () => {
+    const scope = captureSocialScope(client);
+    void startMessage.run(async () => {
+      const conversation = await startConversation.mutateAsync(user.id);
+      assertCurrentSocialScope(client, scope);
+      navigate(`/messages?conversationId=${encodeURIComponent(conversation.id)}`);
+    }, 'Could not start a conversation. Please try again.');
+  };
   const connectionPreview = uniqueItems(
     connections.data?.pages.flatMap(page => page.data) ?? []
   ).slice(0, 6);
@@ -120,7 +130,7 @@ export function ProfilePage() {
           )}
         </div>
         <div className="px-5 pb-6 sm:px-7">
-          <div className="-mt-14 flex items-end justify-between gap-3">
+          <div className="-mt-14 flex flex-wrap items-end justify-between gap-3">
             <Avatar src={user.avatar} name={user.name} size="xl" />
             {own ? (
               <Link to="/profile/edit">
@@ -130,16 +140,12 @@ export function ProfilePage() {
                 </Button>
               </Link>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 max-[400px]:w-full max-[400px]:justify-start">
                 <Button
                   type="button"
                   variant="secondary"
-                  loading={startConversation.isPending}
-                  onClick={() =>
-                    void startConversation.mutateAsync(user.id).then(conv => {
-                      navigate(`/messages?conversationId=${encodeURIComponent(conv.id)}`);
-                    })
-                  }
+                  loading={startConversation.isPending || startMessage.pending}
+                  onClick={openConversation}
                 >
                   <MessageCircle className="size-4" />
                   Message
@@ -150,6 +156,7 @@ export function ProfilePage() {
             )}
           </div>
           <h1 className="mt-4 break-words text-2xl font-bold text-slate-950">{user.name}</h1>
+          {startMessage.error && <ErrorNotice className="mt-3" message={startMessage.error} />}
           <p className="break-words text-sm text-slate-500">@{user.username}</p>
           <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
             {user.bio || 'No bio yet.'}

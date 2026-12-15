@@ -150,8 +150,10 @@ function CommentNode({
   };
 
   return (
-    <div className="flex gap-2.5">
-      <Avatar src={comment.author.avatar} name={comment.author.name} size="sm" />
+    <div className={`flex ${depth >= 2 ? 'gap-0 sm:gap-2.5' : 'gap-2.5'}`}>
+      <span className={depth >= 2 ? 'hidden sm:block' : ''}>
+        <Avatar src={comment.author.avatar} name={comment.author.name} size="sm" />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="rounded-xl bg-slate-50 px-3 py-2">
           <span className="break-words text-sm font-bold text-slate-800">
@@ -184,7 +186,7 @@ function CommentNode({
               className={`size-3 ${comment.isLiked ? 'fill-current' : ''}`}
               aria-hidden="true"
             />
-            {comment.isLiked === undefined ? 'Like / Unlike' : comment.isLiked ? 'Liked' : 'Like'}
+            {comment.isLiked ? 'Unlike' : 'Like'}
             <span>{(comment.likesCount ?? 0).toLocaleString()}</span>
           </button>
           <button
@@ -270,7 +272,7 @@ function CommentNode({
           <ErrorNotice message={replyAction.error} className="mt-2" />
         </div>
         {comment.replies.map(reply => (
-          <div key={reply.id} className="mt-2 pl-3">
+          <div key={reply.id} className={`mt-2 ${depth >= 1 ? 'pl-0 sm:pl-3' : 'pl-1 sm:pl-3'}`}>
             <CommentNode
               comment={reply}
               onReply={onReply}

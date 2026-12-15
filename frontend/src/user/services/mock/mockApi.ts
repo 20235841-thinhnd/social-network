@@ -58,6 +58,15 @@ const fail = (message: string, status = 400): never => {
   throw { message, status };
 };
 let currentUserId = 'u1';
+const mockConversationsByViewer = new Map([['u1', conversations]]);
+const conversationsFor = (viewerId: string) => {
+  let items = mockConversationsByViewer.get(viewerId);
+  if (!items) {
+    items = [];
+    mockConversationsByViewer.set(viewerId, items);
+  }
+  return items;
+};
 const requireViewer = (): User => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token?.startsWith('mock-jwt-')) fail('Your session has expired.', 401);
@@ -379,31 +388,30 @@ export const mockApi = {
   },
   getConversations: () =>
     wait(
-      conversations.map(conversation => ({
+      conversationsFor(currentUserId).map(conversation => ({
         ...conversation,
         participant: projectUser(conversation.participant, currentUserId),
       }))
     ),
   async startConversation(recipientId: string) {
-    const existing = conversations.find(c => c.participant.id === recipientId);
-    if (existing) {
-      return wait({
-        ...existing,
-        participant: projectUser(existing.participant, currentUserId),
-      });
+    const viewer = requireViewer();
+    if (recipientId === viewer.id) fail('You cannot message yourself.');
+    const participant = findUser(recipientId) ?? fail('User not found.', 404);
+    const viewerConversations = conversationsFor(viewer.id);
+    let conversation = viewerConversations.find(item => item.participant.id === recipientId);
+    if (!conversation) {
+      const otherConversations = conversationsFor(recipientId);
+      const existing = otherConversations.find(item => item.participant.id === viewer.id);
+      const id = existing?.id ?? `cv-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const messages = existing?.messages ?? [];
+      conversation = { id, participant, messages, unreadCount: 0 };
+      viewerConversations.unshift(conversation);
+      if (!existing) otherConversations.unshift({ id, participant: viewer, messages, unreadCount: 0 });
     }
-    const target = findUser(recipientId) ?? fail('User not found', 404);
-    const created = {
-      id: `conv_${Date.now()}`,
-      participant: projectUser(target, currentUserId),
-      messages: [],
-      unreadCount: 0,
-    };
-    conversations.unshift(created);
-    return wait(created);
+    return wait({ ...conversation, participant: projectUser(participant, viewer.id) });
   },
   async markConversationRead(conversationId: string) {
-    const conversation = conversations.find(c => c.id === conversationId);
+    const conversation = conversationsFor(requireViewer().id).find(c => c.id === conversationId);
     if (conversation) {
       conversation.unreadCount = 0;
     }
@@ -411,7 +419,7 @@ export const mockApi = {
   },
   async sendMessage(conversationId: string, content: string) {
     const conversation =
-      conversations.find(c => c.id === conversationId) ?? fail('Conversation not found', 404);
+      conversationsFor(requireViewer().id).find(c => c.id === conversationId) ?? fail('Conversation not found', 404);
     const message = {
       id: `m${Date.now()}`,
       senderId: currentUserId,

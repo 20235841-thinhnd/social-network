@@ -150,7 +150,7 @@ async function requireComment(id: Types.ObjectId, session: ClientSession, postId
 
 export async function getComments(viewer: Types.ObjectId, postId: Types.ObjectId) {
   await requirePost(postId, viewer);
-  return serializeComments(postId);
+  return serializeComments(postId, viewer);
 }
 
 export async function createComment(viewer: Types.ObjectId, postId: Types.ObjectId, body: Record<string, unknown>) {
@@ -175,7 +175,7 @@ export async function createComment(viewer: Types.ObjectId, postId: Types.Object
     return comment;
   });
   await emitInteractionNotification(pendingNotification);
-  return serializeComment(comment);
+  return serializeComment(comment, viewer);
 }
 
 export async function updateComment(viewer: Types.ObjectId, id: Types.ObjectId, body: Record<string, unknown>) {
@@ -188,7 +188,7 @@ export async function updateComment(viewer: Types.ObjectId, id: Types.ObjectId, 
     await Comment.updateOne({ _id: id }, { $set: { content } }, { session });
     return { ...comment, content };
   });
-  return serializeComment(comment);
+  return serializeComment(comment, viewer);
 }
 
 export async function likeComment(viewer: Types.ObjectId, id: Types.ObjectId, body: Record<string, unknown>) {

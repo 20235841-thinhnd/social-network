@@ -151,11 +151,11 @@ export function ConnectionsPage({ type }: { type: 'followers' | 'following' }) {
           )}
           <Card className="divide-y divide-slate-100">
             {people.map(person => (
-              <div key={person.id} className="flex items-center gap-3 p-4">
+              <div key={person.id} className="flex flex-wrap items-center gap-3 p-4">
                 <Link to={`/profile/${person.id}`}>
                   <Avatar src={person.avatar} name={person.name} size="lg" />
                 </Link>
-                <Link to={`/profile/${person.id}`} className="min-w-0 flex-1">
+                <Link to={`/profile/${person.id}`} className="min-w-28 flex-1">
                   <strong className="block truncate text-sm text-slate-900">{person.name}</strong>
                   <span className="block truncate text-xs text-slate-500">@{person.username}</span>
                 </Link>

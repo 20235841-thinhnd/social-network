@@ -20,6 +20,7 @@ import { useConversations, useUnreadNotificationCount } from '../hooks/useSocial
 import { Avatar, Button } from '../components/ui';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { BookmarksProvider } from '../hooks/useBookmarks';
+import { ThemeToggle } from '../../shared/theme/ThemeToggle';
 
 const navItems = [
   { to: '/', label: 'Home', icon: Home },
@@ -143,6 +144,7 @@ export function UserLayout() {
             <Search className="size-4" />
             <span className="hidden sm:inline">Search people</span>
           </button>
+          <ThemeToggle />
           <NotificationBell />
           <div ref={accountRef} className="relative hidden sm:block">
             <button
@@ -195,7 +197,7 @@ export function UserLayout() {
         <aside className="fixed bottom-0 top-16 hidden w-64 flex-col border-r border-slate-200/80 bg-white p-5 lg:flex">
           {navigation}
         </aside>
-        <main className="min-w-0 flex-1 lg:ml-64">
+        <main className="min-w-0 flex-1 pb-16 lg:ml-64 lg:pb-0">
           <div className="mx-auto max-w-4xl p-4 sm:p-6 lg:p-8">
             <BookmarksProvider key={user?.id ?? 'guest'}>
               <Outlet />
@@ -210,7 +212,7 @@ export function UserLayout() {
         >
           <aside
             onClick={e => e.stopPropagation()}
-            className="flex h-full w-72 flex-col bg-white p-5 shadow-2xl"
+            className="flex h-full w-72 max-w-full flex-col overflow-y-auto bg-white p-5 shadow-2xl"
           >
             <div className="mb-8 flex items-center justify-between">
               <strong className="text-xl text-slate-950">circlo</strong>
