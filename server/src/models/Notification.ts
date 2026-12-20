@@ -5,6 +5,9 @@ export type NotificationType =
   | 'POST_COMMENT'
   | 'COMMENT_REPLY'
   | 'NEW_FOLLOWER'
+  | 'FRIEND_REQUEST'
+  | 'FRIEND_ACCEPTED'
+  | 'FRIEND_REMOVED'
   | 'SYSTEM'
   | 'WARNING';
 
@@ -36,7 +39,17 @@ const NotificationSchema = new Schema<INotification>(
     },
     type: {
       type: String,
-      enum: ['POST_LIKE', 'POST_COMMENT', 'COMMENT_REPLY', 'NEW_FOLLOWER', 'SYSTEM', 'WARNING'],
+      enum: [
+        'POST_LIKE',
+        'POST_COMMENT',
+        'COMMENT_REPLY',
+        'NEW_FOLLOWER',
+        'FRIEND_REQUEST',
+        'FRIEND_ACCEPTED',
+        'FRIEND_REMOVED',
+        'SYSTEM',
+        'WARNING',
+      ],
       required: true,
     },
     title: {

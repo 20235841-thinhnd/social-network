@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { Comment, IComment } from '@/models/Comment';
-import { PostLike } from '@/models/ContentLike';
+import { CommentLike, PostLike } from '@/models/ContentLike';
 import { MediaAsset } from '@/models/MediaAsset';
 import { IPost, visibleStatuses } from '@/models/Post';
 import { User } from '@/models/User';
@@ -30,13 +30,15 @@ interface CommentView {
   content: string;
   createdAt: Date;
   likesCount: number;
+  isLiked: boolean;
   replies: CommentView[];
 }
 
-function commentView(comment: CommentRecord, users: Authors): CommentView {
+function commentView(comment: CommentRecord, users: Authors, likedComments: Set<string>): CommentView {
   return {
     id: String(comment._id), postId: String(comment.postId), author: authorView(comment.authorId, users),
-    content: comment.content, createdAt: comment.createdAt, likesCount: comment.likesCount, replies: [],
+    content: comment.content, createdAt: comment.createdAt, likesCount: comment.likesCount,
+    isLiked: likedComments.has(String(comment._id)), replies: [],
   };
 }
 
@@ -49,8 +51,8 @@ async function visibleComments(ids: Types.ObjectId[]) {
   }).sort({ createdAt: 1, _id: 1 }).lean();
 }
 
-function commentForest(comments: CommentRecord[], users: Authors) {
-  const views = new Map(comments.map(comment => [String(comment._id), commentView(comment, users)]));
+function commentForest(comments: CommentRecord[], users: Authors, likedComments: Set<string>) {
+  const views = new Map(comments.map(comment => [String(comment._id), commentView(comment, users, likedComments)]));
   const roots = new Map<string, CommentView[]>();
   for (const comment of comments) {
     const view = views.get(String(comment._id))!;
@@ -70,13 +72,23 @@ function branchSize(comments: CommentView[]): number {
   return comments.reduce((count, comment) => count + 1 + branchSize(comment.replies), 0);
 }
 
-export async function serializeComment(comment: CommentRecord) {
-  return commentView(comment, await authors([comment.authorId]));
+async function likedCommentIds(comments: CommentRecord[], viewer: Types.ObjectId) {
+  if (!comments.length) return new Set<string>();
+  const likes = await CommentLike.find({
+    commentId: { $in: comments.map(comment => comment._id) }, userId: viewer,
+  }).select('commentId').lean();
+  return new Set(likes.map(like => String(like.commentId)));
 }
 
-export async function serializeComments(postId: Types.ObjectId) {
+export async function serializeComment(comment: CommentRecord, viewer: Types.ObjectId) {
+  const [users, likes] = await Promise.all([authors([comment.authorId]), likedCommentIds([comment], viewer)]);
+  return commentView(comment, users, likes);
+}
+
+export async function serializeComments(postId: Types.ObjectId, viewer: Types.ObjectId) {
   const comments = await visibleComments([postId]);
-  return commentForest(comments, await authors(comments.map(comment => comment.authorId))).get(String(postId)) ?? [];
+  const [users, likes] = await Promise.all([authors(comments.map(comment => comment.authorId)), likedCommentIds(comments, viewer)]);
+  return commentForest(comments, users, likes).get(String(postId)) ?? [];
 }
 
 export async function serializePosts(posts: PostRecord[], viewer: Types.ObjectId) {
@@ -88,8 +100,11 @@ export async function serializePosts(posts: PostRecord[], viewer: Types.ObjectId
     PostLike.find({ postId: { $in: ids }, userId: viewer }).select('postId').lean(),
     MediaAsset.find({ _id: { $in: mediaIds } }).lean(),
   ] as const);
-  const users = await authors([...posts.map(post => post.authorId), ...comments.map(comment => comment.authorId)]);
-  const forests = commentForest(comments, users);
+  const [users, likedComments] = await Promise.all([
+    authors([...posts.map(post => post.authorId), ...comments.map(comment => comment.authorId)]),
+    likedCommentIds(comments, viewer),
+  ]);
+  const forests = commentForest(comments, users, likedComments);
   const likedPosts = new Set(likes.map(like => String(like.postId)));
   const attachments = new Map(media.map(asset => [String(asset._id), asset] as const));
 

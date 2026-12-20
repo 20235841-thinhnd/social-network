@@ -3,31 +3,44 @@ import type { Paginated, UpdateProfileInput, User } from '../../types';
 import { normalizePage } from '../../utils/pagination';
 import { mockApi } from '../mock/mockApi';
 import { apiClient } from './apiClient';
+import { mapListResponse, mapPageResponse, mapUserResponse } from './mappers';
 
 export const usersApi = {
   getUser: async (id: string): Promise<User> =>
-    API_CONFIG.useMock ? mockApi.getUser(id) : (await apiClient.get(`/users/${id}`)).data,
+    API_CONFIG.useMock
+      ? mockApi.getUser(id)
+      : mapUserResponse((await apiClient.get(`/users/${encodeURIComponent(id)}`)).data),
   updateProfile: async (input: UpdateProfileInput): Promise<User> =>
     API_CONFIG.useMock
       ? mockApi.updateProfile(input)
-      : (await apiClient.patch('/users/me', input)).data,
+      : mapUserResponse(
+          (
+            await apiClient.patch('/users/me', {
+              name: input.name.trim(),
+              bio: input.bio.trim(),
+              ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
+              ...(input.cover === undefined ? {} : { cover: input.cover }),
+            })
+          ).data
+        ),
   search: async (query: string): Promise<User[]> =>
     API_CONFIG.useMock
       ? mockApi.searchUsers(query)
-      : (await apiClient.get('/users/search', { params: { q: query } })).data,
+      : mapListResponse(
+          (await apiClient.get('/users/search', { params: { q: query.trim() } })).data,
+          mapUserResponse
+        ),
   connections: async (
     id: string,
     type: 'followers' | 'following',
     page = 1,
     limit = API_CONFIG.connectionsPageSize
   ): Promise<Paginated<User>> => {
-    const response = API_CONFIG.useMock
-      ? await mockApi.connections(id, type, page, limit)
-      : (
-          await apiClient.get<Paginated<User> | User[]>(`/users/${id}/${type}`, {
-            params: { page, limit },
-          })
-        ).data;
-    return normalizePage(response, page, limit);
+    if (API_CONFIG.useMock)
+      return normalizePage(await mockApi.connections(id, type, page, limit), page, limit);
+    const { data } = await apiClient.get(`/users/${encodeURIComponent(id)}/${type}`, {
+      params: { page, limit },
+    });
+    return mapPageResponse(data, mapUserResponse, page, limit);
   },
 };

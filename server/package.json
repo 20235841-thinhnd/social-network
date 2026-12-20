@@ -3,21 +3,26 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 5000",
-    "build": "next build",
-    "start": "next start -p 5000",
+    "dev": "tsx server.ts",
+    "dev:next": "next dev -p 5000",
+    "build": "node scripts/build.js",
+    "start": "tsx server.ts --prod",
+    "start:next": "next start -p 5000",
     "lint": "next lint",
     "seed": "node scripts/seed.js",
     "seed:admin": "node --env-file=.env.local scripts/seed-admin.js"
   },
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.12.0",
     "next": "^15.1.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "socket.io": "^4.8.4",
     "swagger-ui-react": "^5.19.0"
   },
   "devDependencies": {
@@ -27,6 +32,7 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@types/swagger-ui-react": "^4.18.3",
+    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

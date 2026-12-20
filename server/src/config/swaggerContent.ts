@@ -22,7 +22,7 @@ export const contentSchemas = {
   ContentAuthor: object({ id, name: string, username: string, avatar: string }, ['id', 'name', 'username']),
   ContentComment: object({
     id, postId: id, author: ref('ContentAuthor'), content: commentContent, createdAt: date,
-    likesCount: count, replies: array(ref('ContentComment')),
+    likesCount: count, isLiked: flag, replies: array(ref('ContentComment')),
   }),
   ContentPost: object({
     id, author: ref('ContentAuthor'), content: postContent, privacy: ref('ContentPrivacy'), image: url, video: url,

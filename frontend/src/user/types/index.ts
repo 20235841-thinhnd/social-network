@@ -1,3 +1,5 @@
+export type FriendshipStatus = 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS';
+
 export interface User {
   id: string;
   name: string;
@@ -11,9 +13,11 @@ export interface User {
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  friendshipStatus?: FriendshipStatus;
 }
 
 export type PostAuthor = Pick<User, 'id' | 'name' | 'username' | 'avatar'>;
+export type PostPrivacy = 'PUBLIC' | 'FRIENDS' | 'PRIVATE';
 
 export interface Comment {
   id: string;
@@ -21,6 +25,9 @@ export interface Comment {
   author: PostAuthor;
   content: string;
   createdAt: string;
+  editedAt?: string;
+  likesCount?: number;
+  isLiked?: boolean;
   replies: Comment[];
 }
 
@@ -28,6 +35,7 @@ export interface Post {
   id: string;
   author: PostAuthor;
   content: string;
+  privacy?: PostPrivacy;
   image?: string;
   video?: string;
   createdAt: string;
@@ -44,7 +52,16 @@ export interface Notification {
     name: string;
     avatar?: string;
   };
-  type: 'POST_LIKE' | 'POST_COMMENT' | 'COMMENT_REPLY' | 'NEW_FOLLOWER' | 'SYSTEM';
+  type:
+    | 'POST_LIKE'
+    | 'POST_COMMENT'
+    | 'COMMENT_REPLY'
+    | 'NEW_FOLLOWER'
+    | 'FRIEND_REQUEST'
+    | 'FRIEND_ACCEPTED'
+    | 'FRIEND_REMOVED'
+    | 'SYSTEM'
+    | 'WARNING';
   message: string;
   createdAt: string;
   read: boolean;
@@ -107,8 +124,26 @@ export interface UpdateProfileInput {
 }
 export interface CreatePostInput {
   content: string;
+  privacy?: PostPrivacy;
   image?: string;
   mediaId?: string;
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+  resetToken?: string;
+  expiresAt?: number;
+}
+
+export interface ResetPasswordInput {
+  token: string;
+  password: string;
+}
+
+export interface CommentLikeResult {
+  id: string;
+  isLiked: boolean;
+  likesCount: number;
 }
 
 export interface ReportPostInput {

@@ -1,5 +1,31 @@
 import { deferred, expect, test } from './fixtures';
 
+test('logout keeps the previous token when another account signs in immediately', async ({
+  page,
+  api,
+}) => {
+  let authorization = '';
+  api.handlers.set('POST /auth/logout', route => {
+    authorization = route.request().headers().authorization ?? '';
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your feed' })).toBeVisible();
+  await page.evaluate(async () => {
+    const loadClient = new Function('return import("/src/user/services/api/apiClient.ts")');
+    const { apiClient } = await loadClient();
+    const logout = apiClient.post('/auth/logout', undefined, {
+      headers: { Authorization: 'Bearer old-account-token' },
+    });
+    localStorage.setItem('circlo_auth_token', 'new-account-token');
+    await logout;
+  });
+  expect(authorization).toBe('Bearer old-account-token');
+  expect(await page.evaluate(() => localStorage.getItem('circlo_auth_token'))).toBe(
+    'new-account-token'
+  );
+});
+
 test('sign in failure keeps credentials and a retry restores the user session', async ({
   page,
   api,
@@ -99,10 +125,13 @@ test('password reset failure keeps the email and retries without an unhandled re
   await expect(page.getByRole('alert')).not.toContainText('Internal mail transport trace');
   await expect(email).toHaveValue('loi@example.com');
   await submit.click();
-  await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request received' })).toBeVisible();
   await expect(
-    page.getByText('We sent password reset instructions to loi@example.com.')
+    page.getByText(
+      'Your recovery request has been received. Password recovery is not available yet.'
+    )
   ).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('We sent password reset instructions');
   expect(inputs).toEqual([{ email: 'loi@example.com' }, { email: 'loi@example.com' }]);
   await page.getByRole('button', { name: 'Use another email' }).click();
   await expect(email).toHaveValue('loi@example.com');

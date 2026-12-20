@@ -8,14 +8,18 @@ import {
   Mail,
   UserRound,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button, ErrorNotice, Input, LoadingState } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useForgotPassword } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import { asApiError } from '../services/api/apiClient';
-import { landingPage } from '../../shared/auth/roles';
+import { asApiError, getErrorMessage } from '../services/api/apiClient';
+import { loginDestination } from '../utils/authRedirect';
+import { API_CONFIG } from '../constants/config';
+import { authApi } from '../services/api/auth.api';
+import type { ForgotPasswordResponse } from '../types';
+import { ThemeToggle } from '../../shared/theme/ThemeToggle';
 
 function AuthShell({
   eyebrow,
@@ -49,7 +53,8 @@ function AuthShell({
         </div>
         <p className="relative text-sm text-slate-500">A thoughtfully simple social network.</p>
       </aside>
-      <section className="flex items-center justify-center p-6 sm:p-10">
+      <section className="relative flex items-center justify-center p-6 sm:p-10">
+        <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="w-full max-w-md">
           <Link
             to="/"
@@ -73,26 +78,35 @@ function AuthShell({
 export function LoginPage() {
   const { login, user, isAuthenticated, isBootstrapping, isPending } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
   if (isBootstrapping) return <LoadingState />;
-  if (isAuthenticated) return <Navigate to={landingPage(user?.role)} replace />;
+  if (isAuthenticated)
+    return <Navigate to={loginDestination(user?.role, location.state)} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
+    setError('');
     try {
       const account = await login({ email, password });
-      navigate(landingPage(account.role), { replace: true });
+      navigate(loginDestination(account.role, location.state), { replace: true });
     } catch (err) {
-      setError(asApiError(err).message);
+      const failure = asApiError(err);
+      setError(
+        failure.status === 401
+          ? failure.message
+          : getErrorMessage(failure, 'Could not sign in. Please try again.')
+      );
     }
   };
   return (
     <AuthShell
       eyebrow="Welcome back"
       title="Sign in to your circle"
-      description="In demo mode, use any email address and non-empty password."
+      description="Sign in with your email address and password."
     >
       <form onSubmit={submit} className="space-y-4">
         <label className="block text-sm font-semibold text-slate-700">
@@ -104,6 +118,7 @@ export function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               className="pl-10"
+              autoComplete="email"
               required
             />
           </div>
@@ -117,11 +132,13 @@ export function LoginPage() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="px-10"
+              autoComplete="current-password"
               required
             />
             <button
               type="button"
               onClick={() => setVisible(!visible)}
+              aria-label={visible ? 'Hide password' : 'Show password'}
               className="absolute right-3.5 top-3 text-slate-400"
             >
               {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -147,7 +164,7 @@ export function LoginPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
         New to Circlo?{' '}
-        <Link to="/register" className="font-bold text-violet-600">
+        <Link to="/register" state={location.state} className="font-bold text-violet-600">
           Create an account
         </Link>
       </p>
@@ -158,17 +175,25 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register, user, isAuthenticated, isBootstrapping, isPending } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ name: '', username: '', email: '', password: '' });
   const [error, setError] = useState('');
   if (isBootstrapping) return <LoadingState />;
-  if (isAuthenticated) return <Navigate to={landingPage(user?.role)} replace />;
+  if (isAuthenticated)
+    return <Navigate to={loginDestination(user?.role, location.state)} replace />;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (isPending) return;
+    setError('');
     try {
-      await register(form);
-      navigate('/');
+      if (!form.name.trim() || !form.username.trim()) {
+        setError('Enter your name and username to create an account.');
+        return;
+      }
+      const account = await register(form);
+      navigate(loginDestination(account.role, location.state), { replace: true });
     } catch (err) {
-      setError(asApiError(err).message);
+      setError(getErrorMessage(err, 'Could not create your account. Please try again.'));
     }
   };
   return (
@@ -185,6 +210,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, name: e.target.value })}
             className="mt-1.5"
             placeholder="Your name"
+            autoComplete="name"
             required
           />
         </label>
@@ -197,6 +223,7 @@ export function RegisterPage() {
               onChange={e => setForm({ ...form, username: e.target.value.replace(/\s/g, '') })}
               className="pl-10"
               placeholder="username"
+              autoComplete="username"
               required
             />
           </div>
@@ -209,6 +236,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, email: e.target.value })}
             className="mt-1.5"
             placeholder="you@example.com"
+            autoComplete="email"
             required
           />
         </label>
@@ -221,6 +249,7 @@ export function RegisterPage() {
             onChange={e => setForm({ ...form, password: e.target.value })}
             className="mt-1.5"
             placeholder="At least 6 characters"
+            autoComplete="new-password"
             required
           />
         </label>
@@ -231,7 +260,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-500">
         Already a member?{' '}
-        <Link to="/login" className="font-bold text-violet-600">
+        <Link to="/login" state={location.state} className="font-bold text-violet-600">
           Sign in
         </Link>
       </p>
@@ -242,35 +271,61 @@ export function RegisterPage() {
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [recovery, setRecovery] = useState<ForgotPasswordResponse | null>(null);
   const reset = useForgotPassword();
   const action = useAsyncAction();
   const busy = action.pending || reset.isPending;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const succeeded = await action.run(
-      () => reset.mutateAsync(email),
-      'Could not send the password reset link. Please try again.'
-    );
+    const succeeded = await action.run(async () => {
+      setRecovery(await reset.mutateAsync(email));
+    }, 'Could not send the password reset link. Please try again.');
     if (succeeded) setSent(true);
   };
   return (
     <AuthShell
       eyebrow="Account recovery"
-      title={sent ? 'Check your inbox' : 'Reset your password'}
+      title={
+        sent
+          ? API_CONFIG.useMock
+            ? recovery?.resetToken
+              ? 'Your reset link is ready'
+              : 'Request received'
+            : 'Request received'
+          : 'Reset your password'
+      }
       description={
         sent
-          ? `We sent password reset instructions to ${email}.`
-          : 'Enter your email and we’ll send you instructions to get back in.'
+          ? API_CONFIG.useMock
+            ? 'Demo mode does not send email. A reset link is shown here for a matching account.'
+            : 'Your recovery request has been received. Password recovery is not available yet.'
+          : API_CONFIG.useMock
+            ? 'Enter a demo account email or an account you created in this browser.'
+            : 'Enter your email to request account recovery.'
       }
     >
       {sent ? (
         <div className="text-center">
           <CheckCircle2 className="mx-auto size-14 text-emerald-500" />
+          {recovery?.resetToken && (
+            <div className="mt-6">
+              <Link
+                to={`/reset-password?token=${encodeURIComponent(recovery.resetToken)}`}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
+              >
+                Choose a new password <ArrowRight className="size-4" />
+              </Link>
+              <p className="mt-2 text-xs text-slate-500">
+                This link expires in 15 minutes and can be used once.
+              </p>
+            </div>
+          )}
           <Button
             variant="secondary"
             className="mt-8 w-full"
             onClick={() => {
               action.clearError();
+              setRecovery(null);
               setSent(false);
             }}
           >
@@ -302,6 +357,157 @@ export function ForgotPasswordPage() {
       <Link
         to="/login"
         className="mt-6 flex items-center justify-center gap-2 text-sm font-semibold text-slate-500 hover:text-violet-600"
+      >
+        <ArrowLeft className="size-4" />
+        Back to sign in
+      </Link>
+    </AuthShell>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get('token')?.trim() ?? '';
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [validationError, setValidationError] = useState('');
+  const [succeeded, setSucceeded] = useState(false);
+  const [, updateClock] = useState(0);
+  const action = useAsyncAction();
+  const status = authApi.resetPasswordState(token);
+  useEffect(() => {
+    setPassword('');
+    setConfirmation('');
+    setSucceeded(false);
+    setValidationError('');
+    action.clearError();
+  }, [token, action.clearError]);
+  useEffect(() => {
+    if (!status.expiresAt) return;
+    const timer = window.setTimeout(
+      () => updateClock(value => value + 1),
+      Math.max(0, status.expiresAt - Date.now() + 25)
+    );
+    return () => window.clearTimeout(timer);
+  }, [token, status.expiresAt]);
+
+  const errors = {
+    missing: 'This link is missing a reset token. Request a new password reset link.',
+    invalid: 'This reset link is not valid in this browser. Request a new link.',
+    expired: 'This reset link has expired. Request a new link to continue.',
+    used: 'This reset link has already been used. Sign in or request a new link.',
+    unavailable: 'Password reset is not available yet. Please try again later.',
+    valid: '',
+  };
+  const clearErrors = () => {
+    setValidationError('');
+    action.clearError();
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (action.isRunning() || succeeded || status.state !== 'valid') return;
+    if (password.length < 6) {
+      setValidationError('Use a password with at least 6 characters.');
+      return;
+    }
+    if (password !== confirmation) {
+      setValidationError('The passwords do not match. Please enter them again.');
+      return;
+    }
+    setValidationError('');
+    const saved = await action.run(
+      () => authApi.resetPassword({ token, password }),
+      'Could not update your password. Please try again.'
+    );
+    if (saved) {
+      setPassword('');
+      setConfirmation('');
+      setSucceeded(true);
+    }
+  };
+  return (
+    <AuthShell
+      eyebrow="Account recovery"
+      title={succeeded ? 'Password updated' : 'Choose a new password'}
+      description={
+        succeeded
+          ? 'You can now sign in with your new password.'
+          : 'Choose a password with at least 6 characters.'
+      }
+    >
+      {succeeded ? (
+        <div
+          className="rounded-xl bg-emerald-50 p-5 text-center text-sm text-emerald-800"
+          role="status"
+        >
+          <CheckCircle2 className="mx-auto mb-3 size-12" />
+          Your password has been updated successfully.
+        </div>
+      ) : status.state !== 'valid' ? (
+        <div>
+          <ErrorNotice message={errors[status.state]} />
+          <Link
+            to="/forgot-password"
+            className="mt-5 inline-flex font-semibold text-violet-600 hover:text-violet-700"
+          >
+            Request a new reset link
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm font-semibold text-slate-700">
+            New password
+            <Input
+              autoComplete="new-password"
+              type={visible ? 'text' : 'password'}
+              value={password}
+              minLength={6}
+              required
+              disabled={action.pending}
+              onChange={event => {
+                setPassword(event.target.value);
+                clearErrors();
+              }}
+              className="mt-1.5"
+            />
+          </label>
+          <label className="block text-sm font-semibold text-slate-700">
+            Confirm new password
+            <Input
+              autoComplete="new-password"
+              type={visible ? 'text' : 'password'}
+              value={confirmation}
+              minLength={6}
+              required
+              disabled={action.pending}
+              onChange={event => {
+                setConfirmation(event.target.value);
+                clearErrors();
+              }}
+              className="mt-1.5"
+              aria-invalid={validationError ? true : undefined}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={action.pending}
+            aria-pressed={visible}
+            onClick={() => setVisible(value => !value)}
+            className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-violet-600"
+          >
+            {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {visible ? 'Hide passwords' : 'Show passwords'}
+          </button>
+          <ErrorNotice message={validationError || action.error} />
+          <Button type="submit" loading={action.pending} className="w-full">
+            Update password <ArrowRight className="size-4" />
+          </Button>
+        </form>
+      )}
+      <Link
+        to="/login"
+        className="mt-6 flex min-h-10 items-center justify-center gap-2 text-sm font-semibold text-violet-600 hover:text-violet-700"
       >
         <ArrowLeft className="size-4" />
         Back to sign in

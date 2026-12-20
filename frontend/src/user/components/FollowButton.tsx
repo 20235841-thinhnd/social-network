@@ -48,7 +48,7 @@ export function FollowButton({
           ) : (
             <UsersRound className="size-4" />
           ))}
-        {user.isFollowing ? 'Following' : 'Follow'}
+        {user.isFollowing ? 'Unfollow' : 'Follow'}
       </Button>
       {action.error && follow.variables === user.id && (
         <ErrorNotice className="w-full break-words text-left" message={action.error} />

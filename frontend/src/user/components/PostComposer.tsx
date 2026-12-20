@@ -1,5 +1,6 @@
 import { ImagePlus, Send, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import { usePostActions } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
@@ -7,11 +8,22 @@ import { useImageSelection } from '../hooks/useImageSelection';
 import { IMAGE_ACCEPT, IMAGE_REQUIREMENTS } from '../constants/images';
 import { formatImageSize, preparePostImage } from '../services/media/images';
 import { Avatar, Button, Card, ErrorNotice } from './ui';
+import { PostPrivacySelect } from './PostPrivacyControl';
+import { ImageWithFallback } from './ImageWithFallback';
+import type { PostPrivacy } from '../types';
+import { POST_CONTENT_LIMIT } from '../constants/content';
+import {
+  assertCurrentSocialScope,
+  captureSocialScope,
+  isCurrentSocialScope,
+} from '../hooks/socialCache';
 
 export function PostComposer() {
   const { user } = useAuth();
+  const client = useQueryClient();
   const { create } = usePostActions();
   const [content, setContent] = useState('');
+  const [privacy, setPrivacy] = useState<PostPrivacy>('PUBLIC');
   const image = useImageSelection();
   const submitAction = useAsyncAction();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -22,11 +34,17 @@ export function PostComposer() {
   const submit = async () => {
     if (image.isRunning() || (!content.trim() && !image.previewUrl)) return;
     image.clearError();
+    const scope = captureSocialScope(client);
     const saved = await submitAction.run(async () => {
       const attachment = await preparePostImage(image.selection);
-      await create.mutateAsync({ content: content.trim(), ...attachment });
+      assertCurrentSocialScope(client, scope);
+      await create.mutateAsync({
+        content: content.trim(),
+        ...(privacy === 'PUBLIC' ? {} : { privacy }),
+        ...attachment,
+      });
     }, 'Could not publish your post. Your draft is still here. Please try again.');
-    if (saved) {
+    if (saved && isCurrentSocialScope(client, scope)) {
       setContent('');
       image.reset();
     }
@@ -38,6 +56,8 @@ export function PostComposer() {
         <Avatar src={user.avatar} name={user.name} />
         <textarea
           value={content}
+          maxLength={POST_CONTENT_LIMIT}
+          aria-label="Post content"
           onChange={e => setContent(e.target.value)}
           rows={3}
           disabled={busy}
@@ -45,10 +65,13 @@ export function PostComposer() {
           className="min-h-20 flex-1 resize-none rounded-xl bg-slate-50 p-3 text-sm outline-none ring-violet-100 placeholder:text-slate-400 focus:ring-4"
         />
       </div>
+      <div className="mt-3">
+        <PostPrivacySelect value={privacy} onChange={setPrivacy} disabled={busy} />
+      </div>
       {image.previewUrl && (
         <div className="mt-3">
           <div className="relative overflow-hidden rounded-xl">
-            <img
+            <ImageWithFallback
               src={image.previewUrl}
               alt="Post upload preview"
               className="max-h-72 w-full object-cover"

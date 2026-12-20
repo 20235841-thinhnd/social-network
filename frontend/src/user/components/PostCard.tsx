@@ -1,13 +1,30 @@
-import { Flag, Heart, MessageCircle, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  Flag,
+  Heart,
+  MessageCircle,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../hooks/useAuth';
 import { useDeleteComment, usePostActions } from '../hooks/useSocialQueries';
 import { useAsyncAction } from '../hooks/useAsyncAction';
-import type { Post } from '../types';
+import type { Post, PostPrivacy } from '../types';
 import { CommentItem } from './CommentItem';
 import { ReportPostDialog } from './ReportPostDialog';
 import { Avatar, Button, Card, ErrorNotice, Modal } from './ui';
+import { PostPrivacyBadge, PostPrivacySelect } from './PostPrivacyControl';
+import { ImageWithFallback } from './ImageWithFallback';
+import { useCommentActions } from '../hooks/useCommentActions';
+import { useBookmarks } from '../hooks/useBookmarks';
+import { SharePostDialog } from './SharePostDialog';
+import { COMMENT_CONTENT_LIMIT, POST_CONTENT_LIMIT } from '../constants/content';
 
 const relativeTime = (date: string) => {
   const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
@@ -17,17 +34,28 @@ const relativeTime = (date: string) => {
   return `${Math.floor(minutes / 1440)}d`;
 };
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({
+  post,
+  commentsInitiallyOpen = false,
+}: {
+  post: Post;
+  commentsInitiallyOpen?: boolean;
+}) {
   const { user } = useAuth();
   const actions = usePostActions();
   const removeComment = useDeleteComment();
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const commentActions = useCommentActions();
+  const bookmarks = useBookmarks();
+  const saved = bookmarks.isSaved(post.id);
+  const [commentsOpen, setCommentsOpen] = useState(commentsInitiallyOpen);
   const [comment, setComment] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [editText, setEditText] = useState(post.content);
+  const [editPrivacy, setEditPrivacy] = useState<PostPrivacy>(post.privacy ?? 'PUBLIC');
   const likeAction = useAsyncAction();
   const commentAction = useAsyncAction();
   const editAction = useAsyncAction();
@@ -54,7 +82,7 @@ export function PostCard({ post }: { post: Post }) {
   };
 
   return (
-    <Card className="overflow-hidden" id={`post-${post.id}`}>
+    <Card className="scroll-mt-24 overflow-hidden" id={`post-${post.id}`}>
       <div className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Link to={`/profile/${post.author.id}`}>
@@ -67,8 +95,18 @@ export function PostCard({ post }: { post: Post }) {
             >
               {post.author.name}
             </Link>
-            <p className="text-xs text-slate-500">
-              @{post.author.username} · {relativeTime(post.createdAt)}
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500">
+              <span className="max-w-full truncate">@{post.author.username}</span>
+              <span aria-hidden="true">·</span>
+              <Link
+                to={`/posts/${post.id}`}
+                aria-label={`Open post by ${post.author.name}`}
+                className="hover:text-violet-700"
+              >
+                <time dateTime={post.createdAt}>{relativeTime(post.createdAt)}</time>
+              </Link>
+              <span aria-hidden="true">·</span>
+              <PostPrivacyBadge privacy={post.privacy} />
             </p>
           </div>
           {user && (
@@ -88,6 +126,7 @@ export function PostCard({ post }: { post: Post }) {
                       <button
                         onClick={() => {
                           setEditText(post.content);
+                          setEditPrivacy(post.privacy ?? 'PUBLIC');
                           editAction.clearError();
                           setEditOpen(true);
                           setMenuOpen(false);
@@ -126,12 +165,16 @@ export function PostCard({ post }: { post: Post }) {
             </div>
           )}
         </div>
-        <p className="mt-4 whitespace-pre-wrap text-[15px] leading-6 text-slate-700">
+        <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-6 text-slate-700">
           {post.content}
         </p>
       </div>
       {post.image && (
-        <img src={post.image} alt="Post attachment" className="max-h-[520px] w-full object-cover" />
+        <ImageWithFallback
+          src={post.image}
+          alt="Post attachment"
+          className="max-h-[520px] w-full object-cover"
+        />
       )}
       {post.video && (
         <video src={post.video} controls preload="metadata" className="max-h-[520px] w-full" />
@@ -146,7 +189,7 @@ export function PostCard({ post }: { post: Post }) {
             {post.commentsCount} comments
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2 pt-2">
+        <div className="grid grid-cols-4 gap-1 pt-2 sm:gap-2">
           <Button
             variant="ghost"
             onClick={() => {
@@ -154,7 +197,7 @@ export function PostCard({ post }: { post: Post }) {
             }}
             loading={likeAction.pending || actions.like.isLikePending(post.id)}
             aria-pressed={post.isLiked}
-            className={post.isLiked ? '!text-rose-600' : ''}
+            className={`min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${post.isLiked ? '!text-rose-600' : ''}`}
           >
             <Heart className={`size-5 ${post.isLiked ? 'fill-current' : ''}`} />
             {post.isLiked ? 'Liked' : 'Like'}
@@ -163,9 +206,32 @@ export function PostCard({ post }: { post: Post }) {
             variant="ghost"
             onClick={() => setCommentsOpen(!commentsOpen)}
             disabled={actions.comment.isPending || removeComment.isPending}
+            className="min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
           >
             <MessageCircle className="size-5" />
             Comment
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShareOpen(true)}
+            aria-label="Share post"
+            aria-haspopup="dialog"
+            className="min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+          >
+            <Share2 className="size-5" />
+            Share
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => bookmarks.toggle(post)}
+            aria-label={saved ? 'Unsave post' : 'Save post'}
+            aria-pressed={saved}
+            className={`min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${saved ? '!text-violet-700' : ''}`}
+          >
+            {saved ? <BookmarkCheck className="size-5" /> : <Bookmark className="size-5" />}
+            {saved ? 'Saved' : 'Save'}
           </Button>
         </div>
         <ErrorNotice message={likeAction.error} className="mt-2" />
@@ -179,7 +245,9 @@ export function PostCard({ post }: { post: Post }) {
                   actions.comment.mutateAsync({ postId: post.id, content: text, parentId: id })
                 }
                 onDelete={id => removeComment.mutateAsync(id)}
-                isDeleting={removeComment.isDeleting}
+                onLike={commentActions.like}
+                onEdit={commentActions.edit}
+                isDeleting={id => removeComment.isDeleting(id) || commentActions.isPending(id)}
               />
             ))}
           </div>
@@ -193,6 +261,8 @@ export function PostCard({ post }: { post: Post }) {
             <Avatar src={user?.avatar} name={user?.name ?? 'User'} size="sm" />
             <input
               value={comment}
+              maxLength={COMMENT_CONTENT_LIMIT}
+              aria-label="Write a comment"
               disabled={commentAction.pending}
               onChange={e => setComment(e.target.value)}
               placeholder="Write a comment…"
@@ -213,12 +283,20 @@ export function PostCard({ post }: { post: Post }) {
         </div>
       </div>
       <Modal open={editOpen} onClose={closeEdit} title="Edit post" busy={editAction.pending}>
+        <PostPrivacySelect
+          value={editPrivacy}
+          onChange={setEditPrivacy}
+          disabled={editAction.pending}
+        />
         <textarea
+          aria-label="Post content"
+          maxLength={POST_CONTENT_LIMIT}
+          autoFocus
           value={editText}
           onChange={e => setEditText(e.target.value)}
           rows={5}
           disabled={editAction.pending}
-          className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
+          className="mt-4 w-full resize-none rounded-xl border border-slate-200 p-3 text-sm outline-none focus:ring-4 focus:ring-violet-100"
         />
         <ErrorNotice message={editAction.error} className="mt-3" />
         <div className="mt-4 flex justify-end gap-2">
@@ -227,10 +305,15 @@ export function PostCard({ post }: { post: Post }) {
           </Button>
           <Button
             loading={editAction.pending}
-            disabled={!editText.trim() && !post.image}
+            disabled={!editText.trim() && !post.image && !post.video}
             onClick={async () => {
               const saved = await editAction.run(
-                () => actions.update.mutateAsync({ id: post.id, content: editText }),
+                () =>
+                  actions.update.mutateAsync({
+                    id: post.id,
+                    content: editText,
+                    ...(editPrivacy === (post.privacy ?? 'PUBLIC') ? {} : { privacy: editPrivacy }),
+                  }),
                 'Could not save this post. Your changes are still here. Please try again.'
               );
               if (saved) setEditOpen(false);
@@ -270,6 +353,7 @@ export function PostCard({ post }: { post: Post }) {
           </Button>
         </div>
       </Modal>
+      {shareOpen && <SharePostDialog post={post} onClose={() => setShareOpen(false)} />}
       {!ownPost && user && (
         <ReportPostDialog
           open={reportOpen}

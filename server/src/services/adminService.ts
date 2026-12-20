@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { ActivityLog, ActivityTargetType } from '@/models/ActivityLog';
 import { Notification, NotificationType } from '@/models/Notification';
 import type { IUser } from '@/models/User';
+import { emitNotification } from '@/realtime/emitter';
+import { formatNotification } from './notificationService';
 
 // Tiện ích dùng chung cho các API /api/admin/*.
 
@@ -68,6 +70,21 @@ export async function notifyUsers(
     read: false,
   }));
   const created = await Notification.insertMany(docs, { ordered: false });
+  for (const item of created) {
+    emitNotification(
+      item.recipientId.toString(),
+      formatNotification({
+        ...item.toObject(),
+        _id: item._id,
+        actorId: {
+          _id: admin._id,
+          name: admin.name,
+          username: admin.username,
+          avatar: admin.avatar || '',
+        },
+      })
+    );
+  }
   return created.length;
 }
 

@@ -1,5 +1,16 @@
 import { LoaderCircle, X } from 'lucide-react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
+import { ImageWithFallback } from './ImageWithFallback';
+
+let openModalCount = 0;
+let savedBodyOverflow = '';
 
 export function Avatar({
   src,
@@ -16,22 +27,28 @@ export function Avatar({
     lg: 'size-14 text-base',
     xl: 'size-28 text-2xl',
   };
-  return src ? (
-    <img
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join('') || 'U';
+  return (
+    <ImageWithFallback
       src={src}
       alt={`${name}'s avatar`}
       className={`${sizes[size]} shrink-0 rounded-full object-cover ring-2 ring-white`}
+      fallback={
+        <span
+          role="img"
+          aria-label={`${name}'s avatar`}
+          className={`${sizes[size]} grid shrink-0 place-items-center rounded-full bg-violet-100 font-bold text-violet-700 ring-2 ring-white`}
+        >
+          {initials}
+        </span>
+      }
     />
-  ) : (
-    <span
-      className={`${sizes[size]} grid shrink-0 place-items-center rounded-full bg-violet-100 font-bold text-violet-700 ring-2 ring-white`}
-    >
-      {name
-        .split(' ')
-        .map(n => n[0])
-        .slice(0, 2)
-        .join('')}
-    </span>
   );
 }
 
@@ -73,7 +90,15 @@ export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
   );
 }
 
-export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
+export function Card({
+  children,
+  className = '',
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  id?: string;
+}) {
   return (
     <section
       id={id}
@@ -97,34 +122,69 @@ export function Modal({
   children: ReactNode;
   busy?: boolean;
 }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (openModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openModalCount++;
+    // Native modal dialogs trap focus and make the rest of the document inert.
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = savedBodyOverflow;
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
   if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
-      onMouseDown={busy ? undefined : onClose}
+    <dialog
+      ref={dialogRef}
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-busy={busy || undefined}
+      onCancel={event => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+      onMouseDown={event => {
+        if (busy || event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        )
+          onClose();
+      }}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto overscroll-contain rounded-2xl border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        aria-busy={busy || undefined}
-        onMouseDown={e => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-          <button
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Close"
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-        {children}
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-3">
+        <h2 id={titleId} className="min-w-0 break-words text-lg font-bold text-slate-900">
+          {title}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="Close"
+          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+        >
+          <X className="size-5" />
+        </button>
       </div>
-    </div>
+      <div className="p-5">{children}</div>
+    </dialog>
   );
 }
 
@@ -174,10 +234,12 @@ export function EmptyState({
   icon,
   title,
   description,
+  action,
 }: {
   icon: ReactNode;
   title: string;
   description: string;
+  action?: ReactNode;
 }) {
   return (
     <Card className="flex flex-col items-center p-10 text-center">
@@ -186,6 +248,7 @@ export function EmptyState({
       </span>
       <h3 className="font-bold text-slate-900">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </Card>
   );
 }
@@ -200,9 +263,9 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex items-start justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="break-words text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
         {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
       </div>
       {action}

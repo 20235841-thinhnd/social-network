@@ -1,19 +1,28 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Navigate, Outlet, RouterProvider, createBrowserRouter } from 'react-router';
+import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './user/hooks/useAuth';
 import { isAdmin } from './shared/auth/roles';
 import { LoadingState } from './user/components/ui';
 import { UserLayout } from './user/layouts/UserLayout';
-import { ForgotPasswordPage, LoginPage, RegisterPage } from './user/pages/AuthPages';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  ResetPasswordPage,
+} from './user/pages/AuthPages';
 import { HomePage } from './user/pages/HomePage';
 import { ConnectionsPage } from './user/pages/ConnectionsPage';
+import { FriendsPage } from './user/pages/FriendsPage';
 import { MessagesPage } from './user/pages/MessagesPage';
 import { NotificationsPage } from './user/pages/NotificationsPage';
 import { EditProfilePage, ProfilePage } from './user/pages/ProfilePages';
 import { SearchPage } from './user/pages/SearchPage';
 import { SettingsPage } from './user/pages/SettingsPage';
 import { NotFoundPage } from './user/pages/NotFoundPage';
+import { SavedPostsPage } from './user/pages/SavedPostsPage';
+import { PostPage } from './user/pages/PostPage';
+import { ThemeProvider } from './shared/theme/ThemeProvider';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const AdminApp = lazy(() => import('./App'));
@@ -28,13 +37,22 @@ function UserScope() {
 
 function ProtectedRoute() {
   const { isAuthenticated, isBootstrapping } = useAuth();
+  const location = useLocation();
   if (isBootstrapping)
     return (
       <div className="user-app">
         <LoadingState />
       </div>
     );
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+  return isAuthenticated ? (
+    <Outlet />
+  ) : (
+    <Navigate
+      to="/login"
+      state={{ from: `${location.pathname}${location.search}${location.hash}` }}
+      replace
+    />
+  );
 }
 
 function AdminRoute() {
@@ -61,6 +79,7 @@ const router = createBrowserRouter([
       { path: '/login', Component: LoginPage },
       { path: '/register', Component: RegisterPage },
       { path: '/forgot-password', Component: ForgotPasswordPage },
+      { path: '/reset-password', Component: ResetPasswordPage },
     ],
   },
   {
@@ -74,11 +93,14 @@ const router = createBrowserRouter([
             Component: UserLayout,
             children: [
               { path: '/', Component: HomePage },
+              { path: '/posts/:id', Component: PostPage },
+              { path: '/saved', Component: SavedPostsPage },
               { path: '/profile/edit', Component: EditProfilePage },
               { path: '/profile/:id', Component: ProfilePage },
               { path: '/profile/:id/followers', element: <ConnectionsPage type="followers" /> },
               { path: '/profile/:id/following', element: <ConnectionsPage type="following" /> },
               { path: '/search', Component: SearchPage },
+              { path: '/friends', Component: FriendsPage },
               { path: '/notifications', Component: NotificationsPage },
               { path: '/messages', Component: MessagesPage },
               { path: '/settings', Component: SettingsPage },
@@ -93,10 +115,12 @@ const router = createBrowserRouter([
 
 export default function CircloApp() {
   return (
-    <QueryClientProvider client={client}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

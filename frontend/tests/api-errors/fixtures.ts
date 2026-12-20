@@ -10,7 +10,8 @@ export const upload = {
   buffer: Buffer.from(image, 'base64'),
 };
 
-export const uploadUrl = (purpose: string) => `https://media.example.com/${purpose.toLowerCase()}.png`;
+export const uploadUrl = (purpose: string) =>
+  `https://media.example.com/${purpose.toLowerCase()}.png`;
 
 type Handler = (route: Route) => Promise<void>;
 
@@ -82,12 +83,18 @@ export class ApiFixture {
             headers: { 'content-type': request.headers()['content-type'] },
           });
           const purpose = String((await body.formData()).get('purpose'));
-          return route.fulfill({ status: 201, json: {
-            secure_url: uploadUrl(purpose), resourceType: 'image',
-            ...(purpose === 'POST' ? { mediaId: 'uploaded-media' } : {}),
-          } });
+          return route.fulfill({
+            status: 201,
+            json: {
+              secure_url: uploadUrl(purpose),
+              resourceType: 'image',
+              ...(purpose === 'POST' ? { mediaId: 'uploaded-media' } : {}),
+            },
+          });
         }
         if (key === 'GET /auth/me') return route.fulfill({ json: this.user });
+        if (key === 'POST /auth/logout') return route.fulfill({ json: { success: true } });
+        if (key === 'GET /posts/p1') return route.fulfill({ json: this.post });
         if (key === 'GET /posts/feed') {
           return route.fulfill({
             json: {

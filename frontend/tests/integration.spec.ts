@@ -22,7 +22,8 @@ test('user routes preserve identity across reload and deny admin access', async 
   await page.goto('/messages');
   await expect(page).toHaveURL(/\/login$/);
   await login(page);
-  await expect(page.getByRole('heading', { name: 'Your feed' })).toBeVisible();
+  await expect(page).toHaveURL(/\/messages$/);
+  await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator('header').getByRole('button', { name: 'Noah Williams' })).toBeVisible();
   await page.goto('/admin');

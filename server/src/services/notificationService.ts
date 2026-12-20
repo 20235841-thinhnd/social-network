@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDB } from '@/config/db';
 import { Notification, INotification, NotificationType } from '@/models/Notification';
 import { User } from '@/models/User';
+import { emitNotification } from '@/realtime/emitter';
 
 export interface CreateNotificationParams {
   recipientId: string | mongoose.Types.ObjectId;
@@ -32,6 +33,17 @@ export async function createNotification(params: CreateNotificationParams): Prom
       read: false,
     });
 
+    // Phát sóng realtime thông báo mới tới room `user_{recipientId}`
+    const actor = await User.findById(actorId).select('name username avatar').lean();
+    emitNotification(
+      recipientId.toString(),
+      formatNotification({
+        ...notification.toObject(),
+        _id: notification._id,
+        actorId: actor || actorId,
+      })
+    );
+
     return notification;
   } catch (error) {
     console.error('Error creating notification:', error);
@@ -51,7 +63,7 @@ export function formatNotification(doc: any) {
       avatar: isActorPopulated ? (actor.avatar || '') : '',
     },
     type: doc.type,
-    message: doc.message,
+    message: doc.message || doc.content || '',
     targetUrl: doc.targetUrl || '/',
     read: Boolean(doc.read),
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString(),

@@ -184,7 +184,7 @@ test('profile save failure preserves fields and selected images, then retries th
     payloads.push(input);
     if (payloads.length === 1) {
       await pending.promise;
-      await route.fulfill({ status: 400, json: { message: 'This username is already taken.' } });
+      await route.fulfill({ status: 400, json: { message: 'This name cannot be used.' } });
       return;
     }
     api.user = { ...api.user, ...input };
@@ -192,9 +192,12 @@ test('profile save failure preserves fields and selected images, then retries th
   });
   await page.goto('/profile/edit');
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Noah Retained');
-  await page.getByRole('textbox', { name: 'Username', exact: true }).fill('noah.retained');
+  await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveAttribute(
+    'readonly',
+    ''
+  );
   await page.getByRole('textbox', { name: 'Bio', exact: true }).fill('Preserve my bio');
-  await page.getByRole('textbox', { name: 'Location', exact: true }).fill('Hanoi retained');
+  await expect(page.getByRole('textbox', { name: 'Location', exact: true })).toHaveCount(0);
   await page.locator('input[type=file]').nth(0).setInputFiles(upload);
   const cover = page.getByRole('img', { name: 'Cover preview', exact: true });
   await expect(cover).toBeVisible();
@@ -208,7 +211,7 @@ test('profile save failure preserves fields and selected images, then retries th
   const submit = page.locator('button[type=submit]');
   await submit.click();
   await expect.poll(() => payloads.length).toBe(1);
-  for (const label of ['Name', 'Username', 'Bio', 'Location']) {
+  for (const label of ['Name', 'Username', 'Bio']) {
     await expect(page.getByRole('textbox', { name: label, exact: true })).toBeDisabled();
   }
   await expect(submit).toBeDisabled();
@@ -216,20 +219,16 @@ test('profile save failure preserves fields and selected images, then retries th
   await expect(page.locator('input[type=file]').nth(0)).toBeDisabled();
   await expect(page.locator('input[type=file]').nth(1)).toBeDisabled();
   pending.resolve();
-  await expect(page.getByRole('alert')).toContainText('This username is already taken.');
+  await expect(page.getByRole('alert')).toContainText('This name cannot be used.');
   await expect(page).toHaveURL(/\/profile\/edit$/);
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(
     'Noah Retained'
   );
-  await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveValue(
-    'noah.retained'
-  );
+  await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveValue('noah');
   await expect(page.getByRole('textbox', { name: 'Bio', exact: true })).toHaveValue(
     'Preserve my bio'
   );
-  await expect(page.getByRole('textbox', { name: 'Location', exact: true })).toHaveValue(
-    'Hanoi retained'
-  );
+  await expect(page.getByRole('textbox', { name: 'Location', exact: true })).toHaveCount(0);
   await expect(cover).toHaveAttribute('src', coverUrl!);
   await expect(avatar).toHaveAttribute('src', avatarUrl!);
   await submit.click();
@@ -237,6 +236,8 @@ test('profile save failure preserves fields and selected images, then retries th
   await expect(page.getByRole('heading', { name: 'Noah Retained', exact: true })).toBeVisible();
   expect(payloads).toHaveLength(2);
   expect(payloads[1]).toEqual(payloads[0]);
+  expect(payloads[0]).not.toHaveProperty('username');
+  expect(payloads[0]).not.toHaveProperty('location');
 });
 
 test('a network failure loading the feed shows a retry action and recovers', async ({
@@ -340,7 +341,7 @@ test('followers loading failure retries without an empty state and rate-limited 
   expect(followRequests).toBe(1);
 });
 
-test('a publish session error replaces an old file-read error and keeps the draft', async ({
+test('a protected publish session error clears the session and returns to sign in', async ({
   page,
   api,
 }) => {
@@ -359,11 +360,8 @@ test('a publish session error replaces an old file-read error and keeps the draf
   await composer.locator('input[type=file]').setInputFiles(upload);
   await expect(composer.getByRole('alert')).toContainText('Could not read this image.');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(composer.getByRole('alert')).toContainText(
-    'Your session has expired. Sign in again before trying again.'
-  );
-  await expect(composer.getByRole('alert')).not.toContainText('Could not read this image.');
-  await expect(composer.getByRole('alert')).not.toContainText('Internal authentication detail');
-  await expect(draft).toHaveValue('Preserve this draft after my session expires');
-  await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to your circle' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('circlo_auth_token'))).toBeNull();
+  await expect(page.locator('body')).not.toContainText('Internal authentication detail');
 });
