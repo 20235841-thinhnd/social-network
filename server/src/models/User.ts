@@ -69,6 +69,8 @@ const UserSchema = new Schema<IUser>(
 
 // Indexes
 UserSchema.index({ name: 'text', username: 'text' });
+// Feed visibility checks only need the IDs of locked authors.
+UserSchema.index({ status: 1, _id: 1 });
 
 // Pre-save password hash
 UserSchema.pre<IUser>('save', async function (next) {

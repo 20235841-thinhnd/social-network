@@ -30,6 +30,7 @@ const formatAuthor = (author: any) =>
 export const formatAdminPost = (post: any) => ({
   id: String(post._id),
   content: post.content,
+  aiFlagged: post.aiFlagged === true,
   image: post.image || '',
   video: post.video || '',
   privacy: post.privacy,
@@ -47,6 +48,7 @@ export const formatAdminPost = (post: any) => ({
 export const formatAdminComment = (comment: any) => ({
   id: String(comment._id),
   content: comment.content,
+  aiFlagged: comment.aiFlagged === true,
   status: comment.status,
   likesCount: comment.likesCount,
   isReply: Boolean(comment.parentId),

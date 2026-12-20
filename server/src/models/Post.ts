@@ -9,6 +9,7 @@ export const postContentLimit = 5000;
 export interface IPost {
   authorId: Types.ObjectId;
   content: string;
+  aiFlagged?: boolean;
   image?: string;
   video?: string;
   mediaId?: Types.ObjectId;
@@ -27,6 +28,7 @@ export interface IPost {
 const schema = new Schema<IPost>({
   authorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   content: { type: String, trim: true, default: '', maxlength: postContentLimit },
+  aiFlagged: Boolean,
   image: String,
   video: String,
   mediaId: { type: Schema.Types.ObjectId, ref: 'MediaAsset' },
@@ -44,5 +46,6 @@ const schema = new Schema<IPost>({
 
 schema.index({ authorId: 1, createdAt: -1, _id: -1 });
 schema.index({ status: 1, createdAt: -1, _id: -1 });
+schema.index({ createdAt: -1, _id: -1 }, { partialFilterExpression: { aiFlagged: true } });
 
 export const Post: mongoose.Model<IPost> = mongoose.models.Post || mongoose.model('Post', schema);

@@ -1,7 +1,10 @@
 import Redis, { type RedisOptions } from 'ioredis';
 
+const clustered = process.env.CIRCLO_CLUSTER === 'true';
+
 interface RedisRuntime {
   client: Redis | null;
+  pubSub?: { pubClient: Redis; subClient: Redis };
   ready: boolean;
   attempted: boolean;
   memoryBlacklist: Map<string, number>;
@@ -33,7 +36,7 @@ function buildRedisOptions(): RedisOptions {
     lazyConnect: true,
     connectTimeout: 4000,
     retryStrategy(times) {
-      if (times > 3) {
+      if (!clustered && times > 3) {
         return null;
       }
       return Math.min(times * 500, 2000);
@@ -103,7 +106,12 @@ export function getRedisClient(): Redis | null {
 }
 
 export function isRedisAvailable(): boolean {
-  return Boolean(runtime.ready && runtime.client);
+  return Boolean(runtime.ready && runtime.client?.status === 'ready');
+}
+
+export function isClusterRedisReady(): boolean {
+  return isRedisAvailable() && runtime.pubSub?.pubClient.status === 'ready'
+    && runtime.pubSub?.subClient.status === 'ready';
 }
 
 /**
@@ -121,7 +129,8 @@ export async function createRedisPubSubClients(): Promise<{ pubClient: Redis; su
     subClient.on('error', err => console.warn('⚠️  Redis Sub error:', err.message));
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
-    return { pubClient, subClient };
+    runtime.pubSub = { pubClient, subClient };
+    return runtime.pubSub;
   } catch (err) {
     console.warn(
       `⚠️  Không thể khởi tạo Redis Pub/Sub adapter (${err instanceof Error ? err.message : 'unknown'}).`
@@ -140,9 +149,11 @@ export async function blacklistToken(token: string, ttlSeconds: number): Promise
       await redis.set(`${BLACKLIST_PREFIX}${token}`, '1', 'EX', Math.ceil(ttlSeconds));
       return;
     } catch (err) {
+      if (clustered) throw err;
       console.warn('⚠️  Redis blacklistToken fallback:', err instanceof Error ? err.message : err);
     }
   }
+  if (clustered) throw new Error('Redis chưa sẵn sàng');
   runtime.memoryBlacklist.set(token, Date.now() + ttlSeconds * 1000);
 }
 
@@ -154,10 +165,12 @@ export async function isTokenBlacklisted(token: string): Promise<boolean> {
       const exists = await redis.exists(`${BLACKLIST_PREFIX}${token}`);
       return exists === 1;
     } catch (err) {
+      if (clustered) throw err;
       console.warn('⚠️  Redis isTokenBlacklisted fallback:', err instanceof Error ? err.message : err);
     }
   }
 
+  if (clustered) throw new Error('Redis chưa sẵn sàng');
   const expiresAt = runtime.memoryBlacklist.get(token);
   if (!expiresAt) return false;
   if (Date.now() > expiresAt) {

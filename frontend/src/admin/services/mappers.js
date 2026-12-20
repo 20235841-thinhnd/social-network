@@ -72,6 +72,7 @@ const authorName = author => (author ? `${author.name} (@${author.username})` : 
 export const mapPost = post => ({
   id: post.id,
   content: post.content || '(Không có nội dung chữ)',
+  aiFlagged: post.aiFlagged === true,
   image: post.image,
   author: authorName(post.author),
   authorStatus: USER_STATUS[post.author?.status] || '',
@@ -89,6 +90,7 @@ export const mapPost = post => ({
 export const mapComment = comment => ({
   id: comment.id,
   content: comment.content,
+  aiFlagged: comment.aiFlagged === true,
   author: authorName(comment.author),
   post: comment.post?.content || comment.post?.id,
   kind: comment.isReply ? 'Trả lời' : 'Bình luận',

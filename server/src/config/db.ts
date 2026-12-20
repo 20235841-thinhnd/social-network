@@ -25,9 +25,16 @@ export async function connectDB(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
+    const maxPoolSize = Number(process.env.MONGO_MAX_POOL_SIZE || 100);
+    if (!Number.isSafeInteger(maxPoolSize) || maxPoolSize < 1) {
+      throw new Error('MONGO_MAX_POOL_SIZE phải là số nguyên dương');
+    }
     const opts: mongoose.ConnectOptions = {
-      bufferCommands: false,
+      // Model.init() can run while the first connection is still opening.
+      bufferCommands: true,
       dbName: 'circlo_db',
+      maxPoolSize,
+      waitQueueTimeoutMS: 5000,
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then(m => {
