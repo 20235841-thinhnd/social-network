@@ -39,6 +39,8 @@ export const userDetail = user => ({
   ],
 });
 
+const aiWarning = 'Có thể có lời xúc phạm hoặc đe dọa. Hãy xem ngữ cảnh trước khi xử lý.';
+
 export const postDetail = post => ({
   title: 'Chi tiết bài viết',
   avatar: <FileText />,
@@ -49,6 +51,7 @@ export const postDetail = post => ({
   bodyLabel: 'Nội dung bài viết',
   image: post.image,
   fields: [
+    ['Cảnh báo AI', post.aiFlagged ? aiWarning : null],
     ['Lượt thích', post.likes],
     ['Bình luận', post.comments],
     ['Số báo cáo', post.reports],
@@ -68,6 +71,7 @@ export const commentDetail = comment => ({
   body: comment.content,
   bodyLabel: 'Nội dung bình luận',
   fields: [
+    ['Cảnh báo AI', comment.aiFlagged ? aiWarning : null],
     ['Thuộc bài viết', comment.post],
     ['Loại', comment.kind],
     ['Lượt thích', comment.likes],

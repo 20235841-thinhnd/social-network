@@ -8,6 +8,7 @@ import { formatNotification } from './notificationService';
 import { ContentError, objectId, textField } from './contentHttp';
 import { contentTransaction, lockedAuthorIds, requireOwner, requirePost } from './contentVisibility';
 import { serializeComment, serializeComments } from './contentViews';
+import { needsToxicityReview } from './toxicity/classifier';
 
 type InteractionType = 'POST_LIKE' | 'POST_COMMENT' | 'COMMENT_REPLY';
 const notificationText: Record<InteractionType, string> = {
@@ -163,7 +164,9 @@ export async function createComment(viewer: Types.ObjectId, postId: Types.Object
     const parent = parentId ? await requireComment(parentId, session, postId) : null;
     const depth = parent ? parent.depth + 1 : 0;
     if (depth > maxCommentDepth) throw new ContentError(400, 'Đã đạt giới hạn cấp phản hồi');
-    const [comment] = await Comment.create([{ postId, authorId: viewer, content, parentId }], { session });
+    const [comment] = await Comment.create([{
+      postId, authorId: viewer, content, parentId, aiFlagged: needsToxicityReview(content),
+    }], { session });
     await Post.updateOne({ _id: postId }, { $inc: { commentsCount: 1 } }, { session });
     pendingNotification = await notify(
       parent?.authorId ?? post.authorId,
@@ -185,7 +188,9 @@ export async function updateComment(viewer: Types.ObjectId, id: Types.ObjectId, 
     await requirePost(comment.postId, viewer, session);
     requireOwner(comment.authorId, viewer);
     await lockPost(comment.postId, session);
-    await Comment.updateOne({ _id: id }, { $set: { content } }, { session });
+    await Comment.updateOne({ _id: id }, {
+      $set: { content, aiFlagged: needsToxicityReview(content) },
+    }, { session });
     return { ...comment, content };
   });
   return serializeComment(comment, viewer);

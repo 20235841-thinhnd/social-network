@@ -48,7 +48,7 @@ async function seed() {
   if (!MONGODB_URI) throw new Error('MONGODB_URI chưa được cấu hình');
   console.log('🔄 Connecting to MongoDB');
   await mongoose.connect(MONGODB_URI, { dbName: 'circlo_db' });
-  console.log('✅ Connected to MongoDB Atlas');
+  console.log('✅ Connected to MongoDB');
 
   const User = mongoose.models.User || mongoose.model('User', UserSchema);
   const Report = mongoose.models.Report || mongoose.model('Report', ReportSchema);

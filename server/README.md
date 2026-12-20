@@ -68,6 +68,46 @@ npm run dev
 * **Giao diện Swagger API Docs**: `http://localhost:5000/docs`
 * **OpenAPI Raw JSON**: `http://localhost:5000/api/doc`
 
+Để chạy nhiều bản sao backend với Nginx, Redis và MongoDB riêng, dùng [Docker Compose ở thư mục gốc](../README.md#cách-2-cân-bằng-tải-bằng-docker-compose).
+Xem [cấu hình và kiểm thử tải](../infra/README.md). Chế độ cụm yêu cầu Redis hoạt động để chia sẻ trạng thái giữa các bản sao.
+
+## Cảnh báo AI cho bài viết và bình luận
+
+Khi người dùng đăng hoặc sửa văn bản của bài viết, bình luận hay phản hồi, backend tự
+tính `aiFlagged` và lưu cùng nội dung. Kết quả chỉ hiển thị trong trang quản trị.
+Cảnh báo không thay đổi quyền riêng tư, trạng thái hiển thị hay số lượt báo cáo.
+Các nội dung cũ chưa sửa và nội dung ảnh, video, tin nhắn không được quét.
+
+1. Đăng nhập tài khoản người dùng trên cụm demo và tạo bài viết thử với nội dung
+   “Mày đúng là đồ ngu!”. Có thể chọn **Private** để giới hạn người xem.
+2. Dùng tài khoản Admin, mở **Bài viết** hoặc **Bình luận**, chọn **Chỉ hiện cảnh báo AI**.
+   Mở dòng có nhãn **Cảnh báo AI** để đọc ngữ cảnh trước khi quyết định có ẩn hay không.
+3. Sửa bài bằng tài khoản tác giả thành “Mình không đồng ý với bạn.” rồi tải lại
+   danh sách Admin. Bài viết sẽ rời danh sách cảnh báo.
+
+Hai API `GET /api/admin/posts` và `GET /api/admin/comments` nhận `aiFlagged=true`.
+Bộ lọc này dùng được cùng `q`, `status` và phân trang. Bỏ tham số để xem tất cả.
+
+[Bộ phân loại](src/services/toxicity/classifier.ts) dùng hồi quy logistic với các từ và
+cặp từ liền nhau, học từ [300 câu mẫu gắn nhãn thủ công](src/services/toxicity/samples.ts)
+và các biến thể không dấu khi nạp mô-đun. Mô hình chạy cục bộ, không dùng API key,
+không gửi văn bản ra ngoài và không học từ bài đăng của người dùng. Đây là mô hình
+thử nghiệm chủ yếu cho tiếng Việt, có thể bỏ sót tiếng lóng, hiểu nhầm trích dẫn hay
+câu đùa. Chưa đo độ chính xác trên dữ liệu thực tế.
+
+Chạy kiểm thử từ thư mục gốc `social-network`.
+
+```sh
+cd server
+node --import tsx --test tests/toxicity.test.ts
+cd ..
+npm --prefix frontend run test:errors -- toxicity.spec.ts
+```
+
+Kiểm thử API bằng `node tests/toxicity.mjs` chỉ trên cụm Docker thử nghiệm đã seed.
+Lệnh dùng tài khoản demo, tạo một bài riêng tư và bình luận rồi xóa bài cùng bình luận.
+Thông báo tương tác và thời điểm đăng nhập có thể còn trong dữ liệu thử.
+
 ## Deploy backend trên Render
 
 Tạo **Web Service** với runtime **Node** và cấu hình như sau.

@@ -8,6 +8,7 @@ import { ContentError, objectId, textField } from './contentHttp';
 import { removePostMedia } from './contentMedia';
 import { contentTransaction, newestFirst, postVisibility, requireOwner, requirePost } from './contentVisibility';
 import { serializePosts } from './contentViews';
+import { needsToxicityReview } from './toxicity/classifier';
 
 function privacyValue(value: unknown): PostPrivacy {
   if (!postPrivacies.includes(value as PostPrivacy)) throw new ContentError(400, 'Quyền riêng tư không hợp lệ');
@@ -41,8 +42,10 @@ export async function getFeed(viewer: Types.ObjectId, query: URLSearchParams) {
   const limit = pageParam(query, 'limit', 20, 50);
   const skip = (page - 1) * limit;
   const filter = await postVisibility(viewer, 'feed');
-  const total = await Post.countDocuments(filter);
-  const posts = skip < total ? await Post.find(filter).sort(newestFirst).skip(skip).limit(limit).lean() : [];
+  const [total, posts] = await Promise.all([
+    Post.countDocuments(filter),
+    Post.find(filter).sort(newestFirst).skip(skip).limit(limit).lean(),
+  ]);
   const data = await serializePosts(posts, viewer);
   return { data, meta: { page, limit, total, hasMore: data.length > 0 && skip + data.length < total } };
 }
@@ -76,7 +79,10 @@ export async function createPost(viewer: Types.ObjectId, body: Record<string, un
   }
 
   const post = await contentTransaction(async session => {
-    const post = new Post({ authorId: viewer, content, privacy, image, video, mediaId });
+    const post = new Post({
+      authorId: viewer, content, privacy, image, video, mediaId,
+      aiFlagged: needsToxicityReview(content),
+    });
     if (mediaId) {
       const attached = await MediaAsset.updateOne({ _id: mediaId, ownerId: viewer, postId: null },
         { $set: { postId: post._id } }, { session });
@@ -99,7 +105,10 @@ export async function updatePost(viewer: Types.ObjectId, id: Types.ObjectId, bod
   const post = await contentTransaction(async session => {
     const post = await requirePost(id, viewer, session);
     requireOwner(post.authorId, viewer);
-    if (content !== undefined) post.content = content;
+    if (content !== undefined) {
+      post.content = content;
+      post.aiFlagged = needsToxicityReview(content);
+    }
     if (privacy !== undefined) post.privacy = privacy;
     if (!post.content && !post.image && !post.video && !post.mediaId) {
       throw new ContentError(400, 'Bài viết cần nội dung hoặc một tệp đính kèm');

@@ -8,6 +8,7 @@ const paging = [
   { name: 'limit', in: 'query', schema: { type: 'integer', default: 20, maximum: 100 } },
   { name: 'q', in: 'query', description: 'Tìm theo nội dung hoặc tên/username tác giả', schema: { type: 'string' } },
   { name: 'status', in: 'query', schema: { type: 'string', enum: ['ALL', 'PUBLISHED', 'REPORTED', 'HIDDEN'] } },
+  { name: 'aiFlagged', in: 'query', description: 'Chỉ lấy nội dung AI đề xuất xem xét khi bật', schema: { type: 'boolean', default: false } },
 ];
 const json = (properties: Record<string, unknown>, required: string[] = []) => ({
   required: true,

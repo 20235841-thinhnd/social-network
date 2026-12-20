@@ -13,13 +13,13 @@ export const adminApi = {
     data(apiClient.patch(`/admin/users/${id}/status`, { status, reason })),
   setUserRole: (id, role) => data(apiClient.patch(`/admin/users/${id}/role`, { role })),
 
-  posts: ({ page = 1, limit = 8, q = '', status = '' } = {}) =>
-    data(apiClient.get('/admin/posts', { params: { page, limit, q, status } })),
+  posts: ({ page = 1, limit = 8, q = '', status = '', aiFlagged } = {}) =>
+    data(apiClient.get('/admin/posts', { params: { page, limit, q, status, aiFlagged } })),
   setPostStatus: (id, status, reason = '') =>
     data(apiClient.patch(`/admin/posts/${id}/status`, { status, reason })),
 
-  comments: ({ page = 1, limit = 8, q = '', status = '' } = {}) =>
-    data(apiClient.get('/admin/comments', { params: { page, limit, q, status } })),
+  comments: ({ page = 1, limit = 8, q = '', status = '', aiFlagged } = {}) =>
+    data(apiClient.get('/admin/comments', { params: { page, limit, q, status, aiFlagged } })),
   setCommentStatus: (id, status, reason = '') =>
     data(apiClient.patch(`/admin/comments/${id}/status`, { status, reason })),
 

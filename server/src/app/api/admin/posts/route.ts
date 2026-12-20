@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     await connectDB();
     const filter: Record<string, unknown> = { ...(await contentSearchFilter(searchParams.get('q'))) };
     if (status) filter.status = status;
+    if (searchParams.get('aiFlagged') === 'true') filter.aiFlagged = true;
 
     const [posts, total] = await Promise.all([
       populateAdminPost(Post.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit)).lean(),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, EyeOff, RotateCcw, Heart, MessageSquare, Flag } from 'lucide-react';
+import { Search, EyeOff, RotateCcw, Heart, MessageSquare, Flag, ShieldAlert } from 'lucide-react';
 import Badge from '../../shared/components/Badge';
 import Pagination from '../../shared/components/Pagination';
 import { adminApi } from '../services/adminApi';
@@ -22,7 +22,7 @@ const CONFIG = {
   },
   comments: {
     title: 'Danh sách bình luận',
-    description: 'Phát hiện spam và xử lý bình luận vi phạm.',
+    description: 'Kiểm duyệt bình luận và phản hồi.',
     label: 'bình luận',
     useList: useAdminComments,
     setStatus: adminApi.setCommentStatus,
@@ -38,6 +38,7 @@ export default function ContentModerationPage({ type, notify }) {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [aiOnly, setAiOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState(null);
 
@@ -49,7 +50,13 @@ export default function ContentModerationPage({ type, notify }) {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const listQuery = config.useList({ page, limit: PAGE_SIZE, q: search, status });
+  const listQuery = config.useList({
+    page,
+    limit: PAGE_SIZE,
+    q: search,
+    status,
+    aiFlagged: aiOnly || undefined,
+  });
   const rows = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
 
@@ -110,6 +117,7 @@ export default function ContentModerationPage({ type, notify }) {
           />
         </div>
         <select
+          aria-label="Trạng thái"
           value={status}
           onChange={e => {
             setStatus(e.target.value);
@@ -123,6 +131,18 @@ export default function ContentModerationPage({ type, notify }) {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className={`adm-btn ${aiOnly ? 'adm-btn--warning' : 'adm-btn--neutral'}`}
+          aria-pressed={aiOnly}
+          onClick={() => {
+            setAiOnly(!aiOnly);
+            setPage(1);
+          }}
+        >
+          <ShieldAlert aria-hidden="true" />
+          Chỉ hiện cảnh báo AI
+        </button>
       </div>
       <div className="card table adm-table">
         <QueryState query={listQuery}>
@@ -148,7 +168,10 @@ export default function ContentModerationPage({ type, notify }) {
                 <tr key={row.id} onClick={() => setDetail(row)} className="clickable-row">
                   <td>
                     <div className="adm-cell-title adm-clamp-2">{row.content}</div>
-                    <div className="adm-cell-sub">{row.date}</div>
+                    <div className="adm-cell-sub adm-content-meta">
+                      {row.aiFlagged && <Badge>Cảnh báo AI</Badge>}
+                      {row.date}
+                    </div>
                   </td>
                   <td>
                     <span className="adm-ellipsis" title={row.author}>
@@ -184,7 +207,13 @@ export default function ContentModerationPage({ type, notify }) {
               ))}
             </tbody>
           </table>
-          {!rows.length && <p className="empty">Không tìm thấy dữ liệu phù hợp.</p>}
+          {!rows.length && (
+            <p className="empty">
+              {aiOnly
+                ? `Không có ${config.label} nào có cảnh báo AI phù hợp với bộ lọc.`
+                : 'Không tìm thấy dữ liệu phù hợp.'}
+            </p>
+          )}
           <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
         </QueryState>
       </div>

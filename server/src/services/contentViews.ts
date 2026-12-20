@@ -98,7 +98,7 @@ export async function serializePosts(posts: PostRecord[], viewer: Types.ObjectId
   const [comments, likes, media] = await Promise.all([
     visibleComments(ids),
     PostLike.find({ postId: { $in: ids }, userId: viewer }).select('postId').lean(),
-    MediaAsset.find({ _id: { $in: mediaIds } }).lean(),
+    mediaIds.length ? MediaAsset.find({ _id: { $in: mediaIds } }).lean() : [],
   ] as const);
   const [users, likedComments] = await Promise.all([
     authors([...posts.map(post => post.authorId), ...comments.map(comment => comment.authorId)]),

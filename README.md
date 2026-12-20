@@ -2,7 +2,7 @@
 
 Một nền tảng mạng xã hội hiện đại được xây dựng dựa trên kiến trúc **MERN Stack** (MongoDB, Express.js, React, Node.js), kết hợp với **Redis** để hỗ trợ Caching / Real-time messaging và **Docker** để đóng gói môi trường phát triển & triển khai.
 
-Frontend nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [hướng dẫn frontend](frontend/README.md). Backend BE 1 và BE 2 dùng Next.js App Router trong `server/`. Xem [hướng dẫn backend và Swagger](server/README.md) để cấu hình và chạy API. Các phần kiến trúc Express, Redis và Docker bên dưới mô tả kế hoạch ban đầu.
+Frontend nằm trong `frontend/`, gồm cả giao diện User và Admin. Xem [hướng dẫn frontend](frontend/README.md). Backend dùng Next.js App Router và Socket.IO trong `server/`. Xem [hướng dẫn backend và Swagger](server/README.md) để chạy một bản sao hoặc [khởi động cụm Docker Compose](#cách-2-cân-bằng-tải-bằng-docker-compose) để chạy nhiều bản sao sau Nginx. Các phần mô tả Express và thư mục `client/` bên dưới thuộc kế hoạch ban đầu.
 
 ---
 
@@ -75,7 +75,7 @@ social-media-app/
 │   ├── .env.example            # Biến môi trường mẫu cho Backend
 │   └── package.json
 │
-├── docker-compose.yml          # Cấu hình Docker cho Redis, MongoDB, Server, Client
+├── compose.yaml                # Nginx, API, MongoDB, Redis và k6
 ├── .gitignore
 └── README.md
 ```
@@ -152,18 +152,26 @@ npm run dev
 
 ---
 
-### **Cách 2: Khởi Chạy Bằng Docker Compose (Khuyên Dùng)**
+### Cách 2. Cân bằng tải bằng Docker Compose
 
-Nếu bạn muốn chạy toàn bộ ứng dụng bao gồm **Redis**, **MongoDB**, **Backend** và **Frontend** trong môi trường Container:
+Từ thư mục `social-network`, khởi động Docker Desktop (Linux containers) và dùng Node.js 22.
+Lệnh đầu tiên tạo khóa JWT riêng cho cụm và chỉ cần chạy khi chưa có tệp `.env` ở thư mục gốc.
+Nếu đã có tệp này, thêm biến `CIRCLO_JWT_SECRET` với giá trị ngẫu nhiên riêng. Không commit tệp `.env`.
 
-1. Đảm bảo **Docker Desktop** đã được khởi chạy.
-2. Tại thư mục gốc của dự án (`social-media-app/`), chạy lệnh:
-   ```bash
-   docker-compose up --build
-   ```
-3. Truy cập ứng dụng:
-   - **Frontend**: `http://localhost:5173` (hoặc port bạn cấu hình)
-   - **Backend API**: `http://localhost:5000`
+```sh
+node -e "require('node:fs').writeFileSync('.env','CIRCLO_JWT_SECRET='+require('node:crypto').randomBytes(48).toString('hex')+'\n',{flag:'wx'})"
+docker compose up -d --build --wait
+docker compose exec api npm run seed
+node tests/load/smoke.mjs
+```
+
+Nginx nghe trên `http://127.0.0.1:5000` và phân phối yêu cầu tới hai bản sao backend.
+Chạy frontend riêng bằng `npm --prefix frontend run dev` với cấu hình trong `frontend/.env.example`.
+Dừng backend chạy trực tiếp nếu nó đang chiếm cổng 5000. Cụm có MongoDB và Redis riêng,
+không đọc `server/.env.local`. Các tài khoản demo chỉ dành cho phát triển trên máy.
+
+Xem [hướng dẫn cân bằng tải và kiểm thử k6](infra/README.md) để tăng số bản sao, kiểm tra khi một
+backend ngừng hoạt động hoặc đo tải bằng `docker compose run --rm k6`.
 
 ---
 
